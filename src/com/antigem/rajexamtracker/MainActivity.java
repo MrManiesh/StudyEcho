@@ -74,7 +74,6 @@ public class MainActivity extends Activity {
 
     private static final int REQ_EXPORT_JSON = 1001;
     private static final int REQ_RESTORE_JSON = 1002;
-    private static final int REQ_CHANGE_METHOD = 1003;
     private static final int MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 
     private static final String STATE_TAB = "state_tab";
@@ -165,13 +164,6 @@ public class MainActivity extends Activity {
         navLabels[2] = findViewById(R.id.tv_nav_books);
         navLabels[3] = findViewById(R.id.tv_nav_stats);
 
-        tvAppSubtitle.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openChangeMethodScreen();
-            }
-        });
-
         findViewById(R.id.nav_today).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -223,16 +215,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openChangeMethodScreen() {
-        Intent i = new Intent(this, OnboardingActivity.class);
-        i.putExtra(OnboardingActivity.EXTRA_CHANGE_MODE, true);
-        startActivityForResult(i, REQ_CHANGE_METHOD);
-    }
-
     private void refreshUi() {
         String todayIso = DateUtil.todayIso();
         StudyMethod.Preset activeMethod = StudyMethod.findById(AppPrefs.getDefaultMethodId(this));
-        tvAppSubtitle.setText("Method: " + activeMethod.title + " ▾");
+        tvAppSubtitle.setText("Method: " + activeMethod.title);
 
         int streak = repo.getCurrentStreak(todayIso);
         tvStreakBadge.setText(streak + "d streak");
@@ -1246,7 +1232,8 @@ public class MainActivity extends Activity {
         methodCard.addView(mTitle);
 
         TextView mDesc = new TextView(this);
-        mDesc.setText("Best used for: " + activeMethod.bestUsedFor);
+        mDesc.setText("Best used for: " + activeMethod.bestUsedFor
+                + "\n\nLocked from initial setup. Reinstall the app to choose a different study method.");
         mDesc.setTextColor(getColor(R.color.text_secondary));
         mDesc.setTextSize(12.5f);
         mDesc.setPadding(0, UiHelper.dp(this, 4), 0, 0);
@@ -1269,21 +1256,13 @@ public class MainActivity extends Activity {
         mbLp.topMargin = UiHelper.dp(this, 10);
         mBtns.setLayoutParams(mbLp);
 
-        TextView btnSwitchMethod = UiHelper.createChip(this, "Switch Method", true);
-        btnSwitchMethod.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openChangeMethodScreen();
-            }
-        });
-        TextView btnTechGuide = UiHelper.createChip(this, "Techniques Guide", false);
+        TextView btnTechGuide = UiHelper.createChip(this, "Techniques Guide", true);
         btnTechGuide.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showStudyTechniquesDialog();
             }
         });
-        mBtns.addView(btnSwitchMethod);
         mBtns.addView(btnTechGuide);
         methodCard.addView(mBtns);
         tabContentContainer.addView(methodCard);
@@ -1415,7 +1394,7 @@ public class MainActivity extends Activity {
         final LinearLayout llRecentTopics = dialogView.findViewById(R.id.ll_recent_topics);
         final TextView btnStudyDate = dialogView.findViewById(R.id.btn_study_date);
         TextView btnDateToday = dialogView.findViewById(R.id.btn_date_today);
-        final Spinner spMethod = dialogView.findViewById(R.id.sp_method);
+        TextView tvActiveMethod = dialogView.findViewById(R.id.tv_active_method);
         final TextView tvRevPreview = dialogView.findViewById(R.id.tv_rev_preview);
         LinearLayout llDurationPresets = dialogView.findViewById(R.id.ll_duration_presets);
         final EditText etHours = dialogView.findViewById(R.id.et_hours);
@@ -1437,19 +1416,9 @@ public class MainActivity extends Activity {
             }
         }
 
-        List<StudyMethod.Preset> presetsList = StudyMethod.getAllPresets();
-        ArrayAdapter<StudyMethod.Preset> methodAdapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, presetsList);
-        methodAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spMethod.setAdapter(methodAdapter);
-
         String targetMethodId = existing != null ? existing.methodId : AppPrefs.getDefaultMethodId(this);
-        for (int i = 0; i < presetsList.size(); i++) {
-            if (presetsList.get(i).id.equals(targetMethodId)) {
-                spMethod.setSelection(i);
-                break;
-            }
-        }
+        final StudyMethod.Preset activePreset = StudyMethod.findById(targetMethodId);
+        tvActiveMethod.setText(activePreset.title + " (Locked)");
 
         final String examDate = AppPrefs.getExamDate(this);
         final String[] chosenDate = {existing != null ? existing.studyDate : defaultDateIso};
@@ -1457,11 +1426,7 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 btnStudyDate.setText("Day 1: " + DateUtil.formatFriendlyDate(chosenDate[0], DateUtil.todayIso()));
-                StudyMethod.Preset selMethod = (StudyMethod.Preset) spMethod.getSelectedItem();
-                if (selMethod == null) {
-                    return;
-                }
-                List<StudyMethod.PlannedCheckpoint> plan = selMethod.planCheckpoints(chosenDate[0], examDate);
+                List<StudyMethod.PlannedCheckpoint> plan = activePreset.planCheckpoints(chosenDate[0], examDate);
                 StringBuilder sb = new StringBuilder();
                 sb.append("Scheduled: ");
                 for (int i = 0; i < plan.size(); i++) {
@@ -1475,16 +1440,6 @@ public class MainActivity extends Activity {
             }
         };
         updateSchedulePreview.run();
-
-        spMethod.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                updateSchedulePreview.run();
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
 
         btnStudyDate.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1619,8 +1574,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         Book selectedBook = (Book) spBook.getSelectedItem();
-                        StudyMethod.Preset selectedMethod = (StudyMethod.Preset) spMethod.getSelectedItem();
-                        if (selectedBook == null || selectedMethod == null) {
+                        if (selectedBook == null) {
                             return;
                         }
                         String topic = etTopic.getText().toString().trim();
@@ -1638,13 +1592,13 @@ public class MainActivity extends Activity {
                         String notes = etNotes.getText().toString().trim();
                         if (existing == null) {
                             repo.insertSession(selectedBook.id, topic, chosenDate[0], totalMin, notes,
-                                    selectedMethod.id, examDate, selectedConfidence[0]);
+                                    activePreset.id, examDate, selectedConfidence[0]);
                             Toast.makeText(MainActivity.this,
-                                    "Logged " + FormatUtil.formatMinutes(totalMin) + " • " + selectedMethod.id,
+                                    "Logged " + FormatUtil.formatMinutes(totalMin) + " • " + activePreset.id,
                                     Toast.LENGTH_SHORT).show();
                         } else {
                             repo.updateSession(existing.id, selectedBook.id, topic, chosenDate[0], totalMin, notes,
-                                    selectedMethod.id, examDate, selectedConfidence[0]);
+                                    activePreset.id, examDate, selectedConfidence[0]);
                             Toast.makeText(MainActivity.this, "Session updated", Toast.LENGTH_SHORT).show();
                         }
                         dialog.dismiss();
@@ -2065,12 +2019,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_CHANGE_METHOD) {
-            if (resultCode == RESULT_OK) {
-                refreshUi();
-            }
-            return;
-        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
@@ -2124,10 +2072,6 @@ public class MainActivity extends Activity {
                         public void onClick(DialogInterface d, int w) {
                             try {
                                 repo.restoreFromBackup(payload);
-                                if (payload.defaultMethodId != null) {
-                                    AppPrefs.setDefaultMethodId(MainActivity.this, payload.defaultMethodId);
-                                }
-                                AppPrefs.setExamDate(MainActivity.this, payload.examDate);
                                 revBookFilterId = -1L;
                                 selectedDateIso = DateUtil.todayIso();
                                 refreshUi();
@@ -2220,7 +2164,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.3";
+            return "1.4";
         }
     }
 }

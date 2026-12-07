@@ -6,8 +6,8 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
 
 ## Features
 
-- **First-Launch Study Method Onboarding & Switcher**:
-  - Pick your preferred spaced-repetition schedule on first launch (with **"Best used for"** descriptions) or switch anytime:
+- **First-Launch Study Method Selection (Locked Setup)**:
+  - On first launch, choose your preferred spaced-repetition schedule (with **"Best used for"** descriptions and a clear warning that the choice is permanent—reinstall the app to start fresh with a different method):
     - **Expanded Long-Term (`1-3-7-21-45`)** — Long-term exams where you must retain facts, formulas, or history months after studying.
     - **7-Day Sprint (`1-4-7`)** — Short-term sprints, weekly mock prep, and smaller topics.
     - **Two-Week Intensive (`1-2-4-7-14`)** — Dense facts (articles, dates, vocabulary, shortcuts) where a Day 2 check stops rapid forgetting.
@@ -33,7 +33,7 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
 
 ## Project Structure
 
-- `AndroidManifest.xml` — App manifest, launcher activity, onboarding activity, and home-screen widget receiver (`versionCode 4`, `v1.3`).
+- `AndroidManifest.xml` — App manifest, launcher activity, onboarding activity, and home-screen widget receiver (`versionCode 5`, `v1.4`).
 - `src/com/antigem/rajexamtracker/`
   - `MainActivity.java` — Single-activity 4-tab UI (`Today`, `Revisions`, `Books`, `Report`), dialogs, and SAF JSON backup/restore.
   - `OnboardingActivity.java` — First-launch study method selector and method switcher.

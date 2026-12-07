@@ -73,7 +73,7 @@ if [ ! -f "$KEYSTORE" ]; then
         -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 
-OUT_APK="$PROJECT_DIR/studyecho-v1.3.apk"
+OUT_APK="$PROJECT_DIR/studyecho-v1.4.apk"
 apksigner sign \
     --ks "$KEYSTORE" \
     --ks-key-alias androiddebugkey \

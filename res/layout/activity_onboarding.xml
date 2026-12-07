@@ -29,9 +29,24 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Select the spaced-repetition study method you want to follow. You can change this anytime."
+            android:text="Choose the spaced-repetition study method you want to follow."
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tv_ob_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_widget_badge_due"
+            android:fontFamily="sans-serif-medium"
+            android:paddingStart="12dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="9dp"
+            android:text="⚠ Important: Once selected, your study method cannot be changed later. To switch methods, you must reinstall the app and start from the beginning."
+            android:textColor="@color/accent_danger"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <View

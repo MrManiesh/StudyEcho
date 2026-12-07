@@ -1,7 +1,9 @@
 package com.antigem.rajexamtracker;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -18,15 +20,13 @@ import com.antigem.rajexamtracker.logic.StudyMethod;
 import com.antigem.rajexamtracker.ui.UiHelper;
 
 /**
- * First-launch onboarding & study method selector screen.
+ * First-launch onboarding screen where the user permanently chooses their study method.
  */
 public class OnboardingActivity extends Activity {
 
-    public static final String EXTRA_CHANGE_MODE = "extra_change_mode";
     private static final String STATE_SELECTED_METHOD = "state_selected_method";
     private static final String STATE_EXAM_DATE = "state_exam_date";
 
-    private boolean isChangeMode = false;
     private String selectedMethodId;
     private String selectedExamDate;
 
@@ -36,9 +36,15 @@ public class OnboardingActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (AppPrefs.isOnboardingDone(this)) {
+            startActivity(new Intent(this, MainActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_onboarding);
 
-        isChangeMode = getIntent().getBooleanExtra(EXTRA_CHANGE_MODE, false);
         selectedMethodId = AppPrefs.getDefaultMethodId(this);
         selectedExamDate = AppPrefs.getExamDate(this);
 
@@ -47,29 +53,13 @@ public class OnboardingActivity extends Activity {
             selectedExamDate = savedInstanceState.getString(STATE_EXAM_DATE, selectedExamDate);
         }
 
-        TextView tvTitle = findViewById(R.id.tv_ob_title);
-        TextView tvSub = findViewById(R.id.tv_ob_subtitle);
         methodsContainer = findViewById(R.id.ob_methods_container);
         btnConfirm = findViewById(R.id.btn_ob_confirm);
-
-        if (isChangeMode) {
-            tvTitle.setText("Choose Study Method");
-            tvSub.setText("Pick your default spaced-repetition schedule. Existing sessions keep their current plan.");
-        }
 
         btnConfirm.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                AppPrefs.setDefaultMethodId(OnboardingActivity.this, selectedMethodId);
-                AppPrefs.setExamDate(OnboardingActivity.this, selectedExamDate);
-                AppPrefs.setOnboardingDone(OnboardingActivity.this, true);
-                if (isChangeMode) {
-                    setResult(RESULT_OK);
-                    finish();
-                } else {
-                    startActivity(new Intent(OnboardingActivity.this, MainActivity.class));
-                    finish();
-                }
+                confirmSelectionAndStart();
             }
         });
 
@@ -81,6 +71,30 @@ public class OnboardingActivity extends Activity {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_SELECTED_METHOD, selectedMethodId);
         outState.putString(STATE_EXAM_DATE, selectedExamDate);
+    }
+
+    private void confirmSelectionAndStart() {
+        final StudyMethod.Preset activePreset = StudyMethod.findById(selectedMethodId);
+        String msg = "You selected:\n" + activePreset.title + "\n\n"
+                + "⚠ Warning: Once you confirm, this study method is locked and cannot be changed later. "
+                + "If you ever want a different method, you will need to reinstall the app and start from the beginning.\n\n"
+                + "Continue with this method?";
+
+        new AlertDialog.Builder(this)
+                .setTitle("Confirm Study Method")
+                .setMessage(msg)
+                .setPositiveButton("Confirm & Start", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        AppPrefs.setDefaultMethodId(OnboardingActivity.this, activePreset.id);
+                        AppPrefs.setExamDate(OnboardingActivity.this, selectedExamDate);
+                        AppPrefs.setOnboardingDone(OnboardingActivity.this, true);
+                        startActivity(new Intent(OnboardingActivity.this, MainActivity.class));
+                        finish();
+                    }
+                })
+                .setNegativeButton("Go Back", null)
+                .show();
     }
 
     private void renderMethodCards() {
@@ -107,7 +121,6 @@ public class OnboardingActivity extends Activity {
             lp.bottomMargin = UiHelper.dp(this, 10);
             card.setLayoutParams(lp);
 
-            // Header row: radio dot + title + recommended badge
             LinearLayout top = new LinearLayout(this);
             top.setOrientation(LinearLayout.HORIZONTAL);
 
@@ -126,7 +139,6 @@ public class OnboardingActivity extends Activity {
             }
             card.addView(top);
 
-            // Schedule pill
             TextView schedPill = UiHelper.createPill(this, preset.scheduleBadge,
                     getColor(selected ? R.color.accent_primary_soft : R.color.bg_surface_alt),
                     getColor(selected ? R.color.accent_primary : R.color.text_secondary));
@@ -136,7 +148,6 @@ public class OnboardingActivity extends Activity {
             schedPill.setLayoutParams(spLp);
             card.addView(schedPill);
 
-            // "Best used for" description
             TextView tvDesc = new TextView(this);
             tvDesc.setText("Best used for: " + preset.bestUsedFor);
             tvDesc.setTextColor(getColor(R.color.text_secondary));
@@ -144,7 +155,6 @@ public class OnboardingActivity extends Activity {
             tvDesc.setPadding(0, UiHelper.dp(this, 7), 0, 0);
             card.addView(tvDesc);
 
-            // Optional exam date picker when 2-3-5-7 Countdown is selected
             if (selected && preset.countdown) {
                 LinearLayout examRow = new LinearLayout(this);
                 examRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -199,8 +209,6 @@ public class OnboardingActivity extends Activity {
             methodsContainer.addView(card);
         }
 
-        btnConfirm.setText(isChangeMode
-                ? "Save Method: " + activePreset.title
-                : "Start with " + activePreset.title + " →");
+        btnConfirm.setText("Start with " + activePreset.title + " →");
     }
 }
