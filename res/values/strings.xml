@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StudyEcho</string>
+    <string name="app_subtitle">Exam Study &amp; 1-3-7-21-45 Revision Tracker</string>
+    <string name="widget_name">StudyEcho Today Checklist</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_revisions">Revisions</string>
+    <string name="tab_books">Books</string>
+    <string name="tab_stats">Report</string>
+    <string name="action_log_study">Log Study</string>
+    <string name="action_add_book">Add Book</string>
+    <string name="author_credit">Made with ❤️ by Manish Choudhary</string>
+    <string name="github_url">https://github.com/MrManiesh</string>
+</resources>
