@@ -4,6 +4,39 @@ An open-source, offline-first Android app for tracking daily study sessions, boo
 
 Built in **pure Java** using standard Android Framework APIs (`Activity`, `android.widget.*`, `SQLiteOpenHelper`, `AppWidgetProvider`, Storage Access Framework) — no Gradle, Kotlin, AndroidX, or external dependencies.
 
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <strong>First-Launch Method Setup</strong><br />
+      <img src="docs/screenshots/01-onboarding.jpg" width="230" alt="StudyEcho First-Launch Method Setup" />
+    </td>
+    <td align="center">
+      <strong>Today Dashboard</strong><br />
+      <img src="docs/screenshots/02-today-dashboard.jpg" width="230" alt="StudyEcho Today Dashboard" />
+    </td>
+    <td align="center">
+      <strong>Log Study Session</strong><br />
+      <img src="docs/screenshots/03-log-study.jpg" width="230" alt="StudyEcho Log Study Session Dialog" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Revisions Queue</strong><br />
+      <img src="docs/screenshots/04-revisions-queue.jpg" width="230" alt="StudyEcho Revisions Queue" />
+    </td>
+    <td align="center">
+      <strong>Books Manager</strong><br />
+      <img src="docs/screenshots/05-books-manager.jpg" width="230" alt="StudyEcho Books Manager" />
+    </td>
+    <td align="center">
+      <strong>Report, Backup &amp; About</strong><br />
+      <img src="docs/screenshots/06-report-analytics.jpg" width="230" alt="StudyEcho Report and Analytics" />
+    </td>
+  </tr>
+</table>
+
 ## Features
 
 - **First-Launch Study Method Selection (Locked Setup)**:
@@ -36,7 +69,7 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
 - `AndroidManifest.xml` — App manifest, launcher activity, onboarding activity, and home-screen widget receiver (`versionCode 5`, `v1.4`).
 - `src/com/antigem/rajexamtracker/`
   - `MainActivity.java` — Single-activity 4-tab UI (`Today`, `Revisions`, `Books`, `Report`), dialogs, and SAF JSON backup/restore.
-  - `OnboardingActivity.java` — First-launch study method selector and method switcher.
+  - `OnboardingActivity.java` — First-launch locked study method selector.
   - `data/` — `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + v1->v2->v3 migrations), and `TrackerRepository.java`.
   - `logic/` — Pure-Java `StudyMethod.java`, `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
   - `model/` — `Book`, `StudySession`, `SessionRevision`, `RevisionTask`, `RevisionLog`, `BookDailySummary`, `DayTotal`, `OverallStats`.
