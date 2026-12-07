@@ -50,6 +50,17 @@ Requires `aapt2`, `javac` (JDK 8+), `d8`, `apksigner`, `keytool`, `python3`, `zi
 
 This runs `LogicTest` on the JVM, compiles and links resources with `aapt2`, compiles Java sources, converts bytecode with `d8`, 4-byte aligns `resources.arsc`, signs the APK, and verifies it with `apksigner verify` and `aapt2 dump badging`.
 
+## 🤝 How StudyEcho Was Built
+
+**StudyEcho** was crafted by a two-person (well, one-human, one-AI) tag team:
+
+- **Manish Choudhary (`@MrManiesh`) — The Brain & Boss 🧠**
+  Dreamed up the product, picked the features, called the shots on UI/UX and the `1-3-7-21-45` workflow, reviewed the code, and kept the whole ship pointed in the right direction.
+- **Antigravity — The Keyboard Monkey ⚡**
+  Wrote the pure Java code, wired up SQLite and the widget, compiled the APKs, and happily refactored on command without ever asking for a coffee break.
+
+*One brought the vision and taste; the other brought infinite patience and semicolons.*
+
 ## Author
 
 Made with ❤️ by **Manish Choudhary** — [github.com/MrManiesh](https://github.com/MrManiesh)
