@@ -1,23 +1,45 @@
-# StudyEcho
+<div align="center">
 
-An open-source, offline-first Android app for tracking daily study sessions, book-wise goals, and **multi-method spaced-repetition revisions** for competitive and academic exams.
+<img src="docs/logo.png" width="116" alt="StudyEcho Logo" />
 
-Built in **pure Java** using standard Android Framework APIs (`Activity`, `android.widget.*`, `SQLiteOpenHelper`, `AppWidgetProvider`, Storage Access Framework) — no Gradle, Kotlin, AndroidX, or external dependencies.
+<h1>StudyEcho</h1>
 
-## 📸 Screenshots
+<p><em>Calm, offline-first study &amp; spaced-repetition tracking with Material 3 Expressive warmth</em></p>
+
+<p>
+  <img src="https://img.shields.io/badge/ANDROID-7.0%2B-2D5A3C?style=for-the-badge&labelColor=161D18" alt="Android 7.0+" />
+  <img src="https://img.shields.io/badge/PURE%20JAVA-NO%20EXTERNAL%20DEPS-2D5A3C?style=for-the-badge&labelColor=161D18" alt="Pure Java" />
+  <img src="https://img.shields.io/badge/APK-~120%20KB-2D5A3C?style=for-the-badge&labelColor=161D18" alt="APK ~120 KB" />
+</p>
+<p>
+  <img src="https://img.shields.io/badge/PRIVACY-100%25%20OFFLINE-2D5A3C?style=for-the-badge&labelColor=161D18" alt="100% Offline" />
+  <a href="https://github.com/MrManiesh/StudyEcho/releases/tag/v1.6">
+    <img src="https://img.shields.io/badge/LATEST%20RELEASE-V1.6-2D5A3C?style=for-the-badge&labelColor=161D18" alt="Latest Release v1.6" />
+  </a>
+</p>
+
+</div>
+
+---
+
+**StudyEcho** is an original, lightweight Android study and revision tracker built for competitive and academic exam prep—crafted in **pure Java** with standard Android Framework APIs (`Activity`, `SQLiteOpenHelper`, `AppWidgetProvider`, Storage Access Framework) and zero third-party SDKs. Its floating pill navigation bar brings tabs and quick actions together in a Material 3 Expressive shell. The canvas moves effortlessly between soft off-white (`#F4F7F4`) and deep forest charcoal (`#0F1511`), framed by tonal surfaces (`#EBF0EC`), Forest Emerald (`#2D5A3C`), Mint (`#A8E6B8`), plus switchable **Indigo**, **Ocean**, **Terracotta**, and Android 12+ **Dynamic Colors**. Everything stays on your device—no accounts, analytics, or telemetry.
+
+---
+
+## Screenshots
 
 <table>
   <tr>
     <td align="center">
-      <strong>First-Launch Method Setup</strong><br />
+      <strong>First-Launch Setup</strong><br />
       <img src="docs/screenshots/01-onboarding.jpg" width="230" alt="StudyEcho First-Launch Method Setup" />
     </td>
     <td align="center">
-      <strong>Today Dashboard (Dark)</strong><br />
+      <strong>Today (Dark)</strong><br />
       <img src="docs/screenshots/02-today-dark.jpg" width="230" alt="StudyEcho Today Dashboard Dark Mode" />
     </td>
     <td align="center">
-      <strong>Today Dashboard (Light)</strong><br />
+      <strong>Today (Light)</strong><br />
       <img src="docs/screenshots/03-today-light.jpg" width="230" alt="StudyEcho Today Dashboard Light Mode" />
     </td>
   </tr>
@@ -51,72 +73,82 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
   </tr>
 </table>
 
-## Features
+---
 
-- **First-Launch Study Method Selection (Locked Setup)**:
-  - On first launch, choose your preferred spaced-repetition schedule (with **"Best used for"** descriptions and a clear warning that the choice is permanent—reinstall the app to start fresh with a different method):
-    - **Expanded Long-Term (`1-3-7-21-45`)** — Long-term exams where you must retain facts, formulas, or history months after studying.
-    - **7-Day Sprint (`1-4-7`)** — Short-term sprints, weekly mock prep, and smaller topics.
-    - **Two-Week Intensive (`1-2-4-7-14`)** — Dense facts (articles, dates, vocabulary, shortcuts) where a Day 2 check stops rapid forgetting.
-    - **Classic Monthly Cycle (`1-3-7-14-30`)** — Classic 1-month exam cycle; slightly tighter intervals than `1-3-7-21-45`.
-    - **Minimalist 5-Week (`1-7-16-35`)** — Minimalist long-term schedule—only 3 revisions after Day 1 across ~5 weeks.
-    - **2-3-5-7 Exam Countdown** — Final-month exam countdown—revising a topic 7, 5, 3, and 2 days before a target exam date (or `+2, +3, +5, +7` fallback).
-    - **Adaptive Confidence (Leitner / SM-2)** — Dynamic intervals: `Hard (+2d)`, `Good (+7d)`, `Easy (+15d)` reschedule your next check as you review.
-- **Traffic-Light Tagging & Study Techniques Guide**:
-  - Tag sessions `Weak (Red)`, `Okay (Amber)`, or `Strong (Green)` and access an in-app guide covering Active Recall & Blurting, Feynman Technique, Interleaving, Pomodoro / 50-10 Blocks, and SQ3R.
-- **Today's Must-Follow Events**:
-  - Top checklist on the **Today** tab highlighting all overdue/due-today revisions and remaining daily book study targets.
-- **Android Home Screen Widget**:
-  - `StudyEcho Today Checklist` (`TodayWidgetProvider`) displays pending revisions and daily progress directly on your home screen.
-- **Book & Daily Goal Tracking**:
-  - Manage custom books/subjects with categories, color tags, daily study goals, and per-book session history.
-  - Track **study duration** and **revision duration** separately per book and per day.
-- **7-Day Report & Charts**:
-  - Custom Canvas paired bar chart comparing daily study vs. revision time, overall checkmark completion rate, and active study streak.
-- **JSON Backup & Restore**:
-  - Export and restore all books, study sessions, and `1-3-7-21-45` revision checkpoints using Android's Storage Access Framework (`studyecho_backup_YYYY-MM-DD.json`) with zero storage permissions required. Also supports importing legacy v1 backups.
-- **Material 3 Expressive Design & Theme Customization**:
-  - Soft tinted surfaces (`#F4F7F4` background with `#EBF0EC` borderless `24dp`–`28dp` cards in Light Forest mode), matching dark mode surfaces, and a **Floating Pill Bottom Navigation Bar** with rounded active tab indicators and clean outline icons.
-  - Dedicated **Settings** screen with **System / Light / Dark** theme mode segmented toggle, Android 12+ **Dynamic Colors** toggle, and 4 switchable Expressive accent palettes (**Forest Emerald**, **Indigo Violet**, **Ocean Teal**, **Warm Terracotta**).
-  - Supports Android 7.0+ (`minSdk 24`, `targetSdk 34`) with adaptive vector launcher icons.
+## Spaced-Repetition Methods
 
-## Project Structure
+During first-time setup, choose the revision schedule that fits your exam timeline. To encourage consistency, your chosen method is locked on setup (reinstall the app to switch to a fresh method):
 
-- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 7`, `v1.6`).
-- `src/com/mrmaniesh/studyecho/`
-  - `MainActivity.java` — 4-tab UI (`Today`, `Revisions`, `Books`, `Report`) with Floating Pill Bottom Navigation, dialogs, and SAF JSON backup/restore.
-  - `OnboardingActivity.java` — First-launch locked study method selector.
-  - `SettingsActivity.java` — Material 3 Expressive Settings screen (Hero Summary Card, Theme Mode toggle, Dynamic Colors switch, and 4-column Accent Palette selector).
-  - `data/` — `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + v1->v2->v3 migrations), and `TrackerRepository.java`.
-  - `logic/` — Pure-Java `StudyMethod.java`, `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
-  - `model/` — `Book`, `StudySession`, `SessionRevision`, `RevisionTask`, `RevisionLog`, `BookDailySummary`, `DayTotal`, `OverallStats`.
-  - `ui/` — `ThemeManager.java`, `StudyBarChartView.java`, and `UiHelper.java`.
-  - `widget/` — `TodayWidgetProvider.java`.
-- `res/` — Adaptive Light/Dark colors & themes, vector icons, layouts, and widget XML.
-- `test/` — Pure-Java unit tests (`LogicTest.java`).
-- `build.sh` & `align_apk.py` — CLI build pipeline (`javac` unit tests, `aapt2`, `javac`, `d8`, 4-byte alignment, `keytool`, `apksigner`).
+| Method | Schedule | Best Used For |
+| :--- | :--- | :--- |
+| **Expanded Long-Term** *(Recommended)* | `1 · 3 · 7 · 21 · 45` | Long-term exams requiring deep retention of facts, formulas, or history months later |
+| **7-Day Sprint** | `1 · 4 · 7` | Short-term sprints, weekly mock prep, and smaller modules |
+| **Two-Week Intensive** | `1 · 2 · 4 · 7 · 14` | Dense facts (articles, dates, vocabulary, shortcuts) needing a Day 2 check |
+| **Classic Monthly Cycle** | `1 · 3 · 7 · 14 · 30` | Balanced 1-month exam cycles with tighter spaced checkpoints |
+| **Minimalist 5-Week** | `1 · 7 · 16 · 35` | Lighter long-term cadence with only 3 reviews after Day 1 |
+| **Exam Countdown** | `-7 · -5 · -3 · -2` | Final-month prep timed strictly before a target exam date |
+| **Adaptive Confidence** | `Hard (+2d) · Good (+7d) · Easy (+15d)` | Self-paced Leitner / SM-2 style intervals updated as you review |
 
-## Building from CLI
+---
 
-Requires `aapt2`, `javac` (JDK 8+), `d8`, `apksigner`, `keytool`, `python3`, `zip`, and Android SDK platform `android-34` (`$ANDROID_JAR`).
+## Highlights
+
+- **Material 3 Expressive UI & Floating Pill Nav**: Borderless tonal rounded cards (`24dp–28dp`), soft-tinted canvas, outline icons, and a capsule bottom bar with pill highlights.
+- **Expressive Theme Settings**: Switch live between **System**, **Light**, and **Dark** modes, toggle Android 12+ **Dynamic Colors**, or pick from **Forest**, **Indigo**, **Ocean**, and **Terracotta** palettes.
+- **Today's Must-Follow Events & Home Widget**: Prioritizes overdue/due-today revision checkpoints alongside remaining daily book study targets—both on the Today tab and in the `StudyEcho Today Checklist` home-screen widget.
+- **Traffic-Light Confidence & Techniques Guide**: Tag study and recall confidence (`Weak`, `Okay`, `Strong`) and consult the built-in guide covering Active Recall, Blurting, Feynman Technique, Interleaving, Pomodoro/50-10, and SQ3R.
+- **7-Day Chart & Streaks**: Custom Canvas paired bar chart comparing daily Study vs. Revision time, overall checkmark completion progress, and active streak badge.
+- **Zero-Permission JSON Backup & Restore**: Export and restore books, study sessions, and revision history via Android's Storage Access Framework (`studyecho_backup_YYYY-MM-DD.json`), including backward compatibility for legacy backups.
+
+---
+
+## Download & Build
+
+Download the latest signed APK directly from [**GitHub Releases**](https://github.com/MrManiesh/StudyEcho/releases/latest).
+
+To compile and verify locally from the CLI (requires `aapt2`, `javac` JDK 8+, `d8`, `apksigner`, `keytool`, `python3`, `zip`, and Android SDK platform `android-34`):
 
 ```bash
 ./build.sh
 ```
 
-This runs `LogicTest` on the JVM, compiles and links resources with `aapt2`, compiles Java sources, converts bytecode with `d8`, 4-byte aligns `resources.arsc`, signs the APK, and verifies it with `apksigner verify` and `aapt2 dump badging`.
+This runs all `LogicTest` unit tests on the JVM, compiles resources with `aapt2`, builds bytecode via `d8`, 4-byte aligns `resources.arsc`, signs the APK, and verifies it with `apksigner verify` and `aapt2 dump badging`.
+
+---
+
+## Project Structure
+
+- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 7`, `v1.6`).
+- `src/com/mrmaniesh/studyecho/`
+  - `MainActivity.java` — 4-tab controller (`Today`, `Revisions`, `Books`, `Report`), Floating Pill Navigation, dialogs, and SAF JSON backup/restore.
+  - `OnboardingActivity.java` — First-launch locked study method selector.
+  - `SettingsActivity.java` — Expressive Settings screen (Hero Summary Card, Theme Mode toggle, Dynamic Colors switch, Accent Palette grid).
+  - `data/` — `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + migrations), `TrackerRepository.java`.
+  - `logic/` — Pure-Java `StudyMethod.java`, `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
+  - `model/` — `Book`, `StudySession`, `SessionRevision`, `RevisionTask`, `RevisionLog`, `BookDailySummary`, `DayTotal`, `OverallStats`.
+  - `ui/` — `ThemeManager.java`, `StudyBarChartView.java`, `UiHelper.java`.
+  - `widget/` — `TodayWidgetProvider.java`.
+- `res/` — Adaptive Light/Dark colors & themes, vector outline icons, layouts, and widget resources.
+- `test/` — Pure-Java JVM unit tests (`LogicTest.java`).
+- `build.sh` & `align_apk.py` — End-to-end CLI build & signing pipeline.
+
+---
 
 ## 🤝 How StudyEcho Was Built
 
 **StudyEcho** was crafted by a two-person (well, one-human, one-AI) tag team:
 
-- **Manish Choudhary (`@MrManiesh`) — The Brain & Boss 🧠**
+- **Manish Choudhary (`@MrManiesh`) — The Brain & Boss 🧠**  
   Dreamed up the product, picked the features, called the shots on UI/UX and the `1-3-7-21-45` workflow, reviewed the code, and kept the whole ship pointed in the right direction.
-- **Antigravity — The Keyboard Monkey ⚡**
+- **Antigravity — The Keyboard Monkey ⚡**  
   Wrote the pure Java code, wired up SQLite and the widget, compiled the APKs, and happily refactored on command without ever asking for a coffee break.
 
 *One brought the vision and taste; the other brought infinite patience and semicolons.*
 
-## Author
+---
 
-Made with ❤️ by **Manish Choudhary** — [github.com/MrManiesh](https://github.com/MrManiesh)
+<div align="center">
+
+Made with ❤️ by **Manish Choudhary** · [github.com/MrManiesh](https://github.com/MrManiesh)
+
+</div>
