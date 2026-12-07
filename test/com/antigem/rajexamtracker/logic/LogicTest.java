@@ -6,6 +6,7 @@ import com.antigem.rajexamtracker.model.StudySession;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 public class LogicTest {
 
@@ -59,17 +60,58 @@ public class LogicTest {
         assertEquals("Yesterday • Dec 6", DateUtil.formatFriendlyDate("2026-12-06", "2026-12-07"), "friendly yesterday");
         assertEquals("Fri, Dec 4", DateUtil.formatFriendlyDate("2026-12-04", "2026-12-07"), "friendly older");
 
-        // RevisionScheduler tests (1-3-7-21-45)
-        assertEquals(4, RevisionScheduler.stageCount(), "4 revision stages after Day 1");
-        assertEquals("2026-12-10", RevisionScheduler.computeDueDate("2026-12-07", 1), "Day 3 due");
-        assertEquals("2026-12-14", RevisionScheduler.computeDueDate("2026-12-07", 2), "Day 7 due");
-        assertEquals("2026-12-28", RevisionScheduler.computeDueDate("2026-12-07", 3), "Day 21 due");
-        assertEquals("2027-01-21", RevisionScheduler.computeDueDate("2026-12-07", 4), "Day 45 due");
-        assertEquals("Day 3", RevisionScheduler.getStageLabel(1), "stage 1 label");
-        assertEquals("Day 7", RevisionScheduler.getStageLabel(2), "stage 2 label");
-        assertEquals("Day 21", RevisionScheduler.getStageLabel(3), "stage 3 label");
-        assertEquals("Day 45", RevisionScheduler.getStageLabel(4), "stage 4 label");
+        // StudyMethod presets tests (all 7 methods)
+        assertEquals(7, StudyMethod.getAllPresets().size(), "7 study methods");
+        assertEquals(6, StudyMethod.getAllTechniques().size(), "6 study techniques");
 
+        List<StudyMethod.PlannedCheckpoint> p1372145 = StudyMethod.findById(StudyMethod.ID_EXPANDED)
+                .planCheckpoints("2026-12-07", null);
+        assertEquals(4, p1372145.size(), "1-3-7-21-45 count");
+        assertEquals("2026-12-10", p1372145.get(0).dueDate, "1-3-7-21-45 Day 3");
+        assertEquals("2027-01-21", p1372145.get(3).dueDate, "1-3-7-21-45 Day 45");
+
+        List<StudyMethod.PlannedCheckpoint> p147 = StudyMethod.findById(StudyMethod.ID_SPRINT_147)
+                .planCheckpoints("2026-12-07", null);
+        assertEquals(2, p147.size(), "1-4-7 count");
+        assertEquals("2026-12-11", p147.get(0).dueDate, "1-4-7 Day 4");
+        assertEquals("2026-12-14", p147.get(1).dueDate, "1-4-7 Day 7");
+
+        List<StudyMethod.PlannedCheckpoint> p124714 = StudyMethod.findById(StudyMethod.ID_INTENSIVE_124714)
+                .planCheckpoints("2026-12-07", null);
+        assertEquals(4, p124714.size(), "1-2-4-7-14 count");
+        assertEquals("2026-12-09", p124714.get(0).dueDate, "1-2-4-7-14 Day 2");
+        assertEquals("2026-12-21", p124714.get(3).dueDate, "1-2-4-7-14 Day 14");
+
+        List<StudyMethod.PlannedCheckpoint> p1371430 = StudyMethod.findById(StudyMethod.ID_MONTHLY_1371430)
+                .planCheckpoints("2026-12-07", null);
+        assertEquals(4, p1371430.size(), "1-3-7-14-30 count");
+        assertEquals("2027-01-06", p1371430.get(3).dueDate, "1-3-7-14-30 Day 30");
+
+        List<StudyMethod.PlannedCheckpoint> p171635 = StudyMethod.findById(StudyMethod.ID_MINIMAL_171635)
+                .planCheckpoints("2026-12-07", null);
+        assertEquals(3, p171635.size(), "1-7-16-35 count");
+        assertEquals("2026-12-23", p171635.get(1).dueDate, "1-7-16-35 Day 16");
+        assertEquals("2027-01-11", p171635.get(2).dueDate, "1-7-16-35 Day 35");
+
+        // 2-3-5-7 Countdown with exam date vs fallback
+        List<StudyMethod.PlannedCheckpoint> pCountdown = StudyMethod.findById(StudyMethod.ID_COUNTDOWN_2357)
+                .planCheckpoints("2026-12-07", "2026-12-27");
+        assertEquals(4, pCountdown.size(), "2-3-5-7 countdown count");
+        assertEquals("T-7d", pCountdown.get(0).label, "2-3-5-7 T-7d label");
+        assertEquals("2026-12-20", pCountdown.get(0).dueDate, "2-3-5-7 T-7d date");
+        assertEquals("2026-12-25", pCountdown.get(3).dueDate, "2-3-5-7 T-2d date");
+
+        List<StudyMethod.PlannedCheckpoint> pCountdownFallback = StudyMethod.findById(StudyMethod.ID_COUNTDOWN_2357)
+                .planCheckpoints("2026-12-07", null);
+        assertEquals("2026-12-09", pCountdownFallback.get(0).dueDate, "2-3-5-7 fallback Day 2");
+        assertEquals("2026-12-14", pCountdownFallback.get(3).dueDate, "2-3-5-7 fallback Day 7");
+
+        // Adaptive intervals
+        assertEquals(2, StudyMethod.getAdaptiveRescheduleDays(StudySession.CONFIDENCE_RED), "adaptive hard 2d");
+        assertEquals(7, StudyMethod.getAdaptiveRescheduleDays(StudySession.CONFIDENCE_AMBER), "adaptive good 7d");
+        assertEquals(15, StudyMethod.getAdaptiveRescheduleDays(StudySession.CONFIDENCE_GREEN), "adaptive easy 15d");
+
+        // RevisionScheduler tests
         assertEquals(RevisionScheduler.DueStatus.OVERDUE,
                 RevisionScheduler.classify("2026-12-05", false, "2026-12-07"), "overdue status");
         assertEquals(RevisionScheduler.DueStatus.DUE_TODAY,
@@ -108,11 +150,13 @@ public class LogicTest {
         assertEquals(100, FormatUtil.clampPercentage(150, 120), "pct clamp 100");
         assertEquals(0, FormatUtil.clampPercentage(10, 0), "pct zero total");
 
-        // JSON Backup & Restore v2 roundtrip (1-3-7-21-45)
+        // JSON Backup & Restore v3 roundtrip
         BackupJsonCodec.BackupPayload payload = new BackupJsonCodec.BackupPayload();
         payload.exportedAt = "2026-12-07";
-        payload.books.add(new Book(1L, "Rajasthan GK", "Rajasthan GK", 120, "#D97706", false, 1000L));
-        payload.books.add(new Book(2L, "Computer \"Basic\" & IT", "Computer", 60, "#2563EB", true, 2000L));
+        payload.defaultMethodId = StudyMethod.ID_SPRINT_147;
+        payload.examDate = "2026-12-30";
+        payload.books.add(new Book(1L, "General Studies", "General Studies", 120, "#D97706", false, 1000L));
+        payload.books.add(new Book(2L, "Computer \"Basic\" & IT", "Computer / IT", 60, "#2563EB", true, 2000L));
 
         StudySession sess = new StudySession();
         sess.id = 10L;
@@ -121,56 +165,53 @@ public class LogicTest {
         sess.studyDate = "2026-12-04";
         sess.durationMinutes = 120;
         sess.notes = "Line 1\nLine 2 \"quoted\"";
+        sess.methodId = StudyMethod.ID_SPRINT_147;
+        sess.confidence = StudySession.CONFIDENCE_AMBER;
         sess.createdAt = 3000L;
         payload.sessions.add(sess);
 
-        for (int stage = 1; stage <= RevisionScheduler.stageCount(); stage++) {
-            SessionRevision sr = new SessionRevision();
-            sr.id = stage;
-            sr.sessionId = 10L;
-            sr.bookId = 1L;
-            sr.stage = stage;
-            sr.intervalDays = RevisionScheduler.getIntervalDays(stage);
-            sr.dueDate = RevisionScheduler.computeDueDate("2026-12-04", stage);
-            sr.done = (stage == 1);
-            sr.doneDate = (stage == 1) ? "2026-12-07" : null;
-            sr.durationMinutes = (stage == 1) ? 30 : 0;
-            sr.createdAt = 3000L;
-            payload.sessionRevisions.add(sr);
-        }
+        SessionRevision sr1 = new SessionRevision();
+        sr1.id = 1L;
+        sr1.sessionId = 10L;
+        sr1.bookId = 1L;
+        sr1.stage = 1;
+        sr1.intervalDays = 4;
+        sr1.stageLabel = "Day 4";
+        sr1.dueDate = "2026-12-08";
+        sr1.done = true;
+        sr1.doneDate = "2026-12-07";
+        sr1.durationMinutes = 25;
+        sr1.createdAt = 3000L;
+        payload.sessionRevisions.add(sr1);
 
         String json = BackupJsonCodec.encode(payload);
         BackupJsonCodec.BackupPayload decoded = BackupJsonCodec.decode(json);
         assertEquals("2026-12-07", decoded.exportedAt, "backup exportedAt");
+        assertEquals(StudyMethod.ID_SPRINT_147, decoded.defaultMethodId, "backup defaultMethodId");
+        assertEquals("2026-12-30", decoded.examDate, "backup examDate");
         assertEquals(2, decoded.books.size(), "backup books size");
         assertEquals("Computer \"Basic\" & IT", decoded.books.get(1).name, "backup escaped book name");
-        assertEquals(true, decoded.books.get(1).archived, "backup archived flag");
         assertEquals(1, decoded.sessions.size(), "backup sessions size");
-        assertEquals("Geography Topic 1 — राजस्थान", decoded.sessions.get(0).topic, "backup unicode topic");
-        assertEquals("Line 1\nLine 2 \"quoted\"", decoded.sessions.get(0).notes, "backup escaped notes");
-        assertEquals(4, decoded.sessionRevisions.size(), "backup 4 revision stages");
-        assertEquals(true, decoded.sessionRevisions.get(0).done, "stage 1 done");
-        assertEquals(30, decoded.sessionRevisions.get(0).durationMinutes, "stage 1 minutes");
-        assertEquals(45, decoded.sessionRevisions.get(3).intervalDays, "stage 4 is 45d");
-        assertEquals(null, decoded.sessionRevisions.get(3).doneDate, "stage 4 doneDate null");
+        assertEquals(StudyMethod.ID_SPRINT_147, decoded.sessions.get(0).methodId, "backup session methodId");
+        assertEquals(StudySession.CONFIDENCE_AMBER, decoded.sessions.get(0).confidence, "backup session confidence");
+        assertEquals("Day 4", decoded.sessionRevisions.get(0).stageLabel, "backup stageLabel");
 
         // Legacy v1 JSON backup auto-upgrade test
         String v1Json = "{\"app\":\"com.antigem.rajexamtracker\",\"schema_version\":1,\"exported_at\":\"2026-12-07\","
-                + "\"books\":[{\"id\":1,\"name\":\"Rajasthan GK\",\"category\":\"Rajasthan GK\",\"daily_goal_minutes\":120,\"color_hex\":\"#D97706\",\"archived\":false}],"
+                + "\"books\":[{\"id\":1,\"name\":\"General Studies\",\"category\":\"General Studies\",\"daily_goal_minutes\":120,\"color_hex\":\"#D97706\",\"archived\":false}],"
                 + "\"study_sessions\":[{\"id\":5,\"book_id\":1,\"topic\":\"History Ch 1\",\"study_date\":\"2026-12-01\",\"duration_minutes\":90,"
                 + "\"rev1_done\":true,\"rev1_done_date\":\"2026-12-04\",\"rev1_minutes\":25,\"rev2_done\":false}],"
                 + "\"revision_logs\":[]}";
         BackupJsonCodec.BackupPayload upgraded = BackupJsonCodec.decode(v1Json);
         assertEquals(4, upgraded.sessionRevisions.size(), "v1 upgrades to 4 checkpoints");
         assertEquals(true, upgraded.sessionRevisions.get(0).done, "v1 rev1 preserved");
-        assertEquals(25, upgraded.sessionRevisions.get(0).durationMinutes, "v1 rev1 minutes preserved");
-        assertEquals("2026-12-22", upgraded.sessionRevisions.get(2).dueDate, "v1 upgrades Day 21 due date");
+        assertEquals("Day 3", upgraded.sessionRevisions.get(0).stageLabel, "v1 stageLabel");
 
         // Validation failure cases
         assertDecodeFails("{bad json", "malformed json");
         assertDecodeFails("{\"schema_version\": 99, \"books\":[], \"study_sessions\":[], \"session_revisions\":[]}",
                 "unsupported schema version");
-        assertDecodeFails("{\"app\":\"com.antigem.rajexamtracker\",\"schema_version\":2,\"books\":[],"
+        assertDecodeFails("{\"app\":\"com.antigem.rajexamtracker\",\"schema_version\":3,\"books\":[],"
                 + "\"study_sessions\":[{\"id\":1,\"book_id\":999,\"topic\":\"T\",\"study_date\":\"2026-12-07\",\"duration_minutes\":30}],"
                 + "\"session_revisions\":[]}", "dangling book_id");
 

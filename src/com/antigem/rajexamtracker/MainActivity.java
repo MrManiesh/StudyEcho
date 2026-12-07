@@ -29,11 +29,13 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.antigem.rajexamtracker.data.AppPrefs;
 import com.antigem.rajexamtracker.data.TrackerRepository;
 import com.antigem.rajexamtracker.logic.BackupJsonCodec;
 import com.antigem.rajexamtracker.logic.DateUtil;
 import com.antigem.rajexamtracker.logic.FormatUtil;
 import com.antigem.rajexamtracker.logic.RevisionScheduler;
+import com.antigem.rajexamtracker.logic.StudyMethod;
 import com.antigem.rajexamtracker.model.Book;
 import com.antigem.rajexamtracker.model.BookDailySummary;
 import com.antigem.rajexamtracker.model.DayTotal;
@@ -56,7 +58,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Single-activity controller for StudyEcho (1-3-7-21-45 Exam Study & Revision Tracker).
+ * Single-activity controller for StudyEcho (multi-method spaced-repetition study tracker).
  */
 public class MainActivity extends Activity {
 
@@ -72,6 +74,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_EXPORT_JSON = 1001;
     private static final int REQ_RESTORE_JSON = 1002;
+    private static final int REQ_CHANGE_METHOD = 1003;
     private static final int MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 
     private static final String STATE_TAB = "state_tab";
@@ -92,6 +95,7 @@ public class MainActivity extends Activity {
     private boolean showArchivedBooks = false;
 
     private LinearLayout tabContentContainer;
+    private TextView tvAppSubtitle;
     private TextView tvStreakBadge;
     private TextView tvNavRevBadge;
     private LinearLayout fabLogStudy;
@@ -103,6 +107,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (!AppPrefs.isOnboardingDone(this)) {
+            startActivity(new Intent(this, OnboardingActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_main);
 
         repo = new TrackerRepository(this);
@@ -122,7 +133,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        refreshUi();
+        if (repo != null) {
+            refreshUi();
+        }
     }
 
     @Override
@@ -136,6 +149,7 @@ public class MainActivity extends Activity {
 
     private void bindViews() {
         tabContentContainer = findViewById(R.id.tab_content_container);
+        tvAppSubtitle = findViewById(R.id.tv_app_subtitle);
         tvStreakBadge = findViewById(R.id.tv_streak_badge);
         tvNavRevBadge = findViewById(R.id.tv_nav_rev_badge);
         fabLogStudy = findViewById(R.id.fab_log_study);
@@ -150,6 +164,13 @@ public class MainActivity extends Activity {
         navLabels[1] = findViewById(R.id.tv_nav_revisions);
         navLabels[2] = findViewById(R.id.tv_nav_books);
         navLabels[3] = findViewById(R.id.tv_nav_stats);
+
+        tvAppSubtitle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openChangeMethodScreen();
+            }
+        });
 
         findViewById(R.id.nav_today).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -202,8 +223,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void openChangeMethodScreen() {
+        Intent i = new Intent(this, OnboardingActivity.class);
+        i.putExtra(OnboardingActivity.EXTRA_CHANGE_MODE, true);
+        startActivityForResult(i, REQ_CHANGE_METHOD);
+    }
+
     private void refreshUi() {
         String todayIso = DateUtil.todayIso();
+        StudyMethod.Preset activeMethod = StudyMethod.findById(AppPrefs.getDefaultMethodId(this));
+        tvAppSubtitle.setText("Method: " + activeMethod.title + " ▾");
+
         int streak = repo.getCurrentStreak(todayIso);
         tvStreakBadge.setText(streak + "d streak");
 
@@ -236,7 +266,7 @@ public class MainActivity extends Activity {
         tabContentContainer.removeAllViews();
         switch (currentTab) {
             case TAB_TODAY:
-                renderTodayTab(todayIso);
+                renderTodayTab(todayIso, activeMethod);
                 break;
             case TAB_REVISIONS:
                 renderRevisionsTab(todayIso);
@@ -245,7 +275,7 @@ public class MainActivity extends Activity {
                 renderBooksTab(todayIso);
                 break;
             case TAB_STATS:
-                renderStatsTab(todayIso);
+                renderStatsTab(todayIso, activeMethod);
                 break;
         }
 
@@ -255,7 +285,7 @@ public class MainActivity extends Activity {
 
     // ==================== TAB 1: TODAY (HOME SCREEN) ====================
 
-    private void renderTodayTab(final String todayIso) {
+    private void renderTodayTab(final String todayIso, StudyMethod.Preset activeMethod) {
         // 1. Date switcher bar
         LinearLayout dateCard = UiHelper.createCard(this);
         dateCard.setOrientation(LinearLayout.HORIZONTAL);
@@ -339,11 +369,11 @@ public class MainActivity extends Activity {
                 }));
         tabContentContainer.addView(summaryCard);
 
-        // 3. Today's Must-Follow Events (Pending Revisions + Remaining Daily Goals)
+        // 3. Today's Must-Follow Events
         List<BookDailySummary> todaySummaries = selectedDateIso.equals(todayIso)
                 ? summaries
                 : repo.getBookSummaries(todayIso, false);
-        renderMustFollowSection(todayIso, dueTodayTasks, todaySummaries);
+        renderMustFollowSection(todayIso, dueTodayTasks, todaySummaries, activeMethod);
 
         // 4. Per-book daily breakdown
         tabContentContainer.addView(UiHelper.createSectionTitle(this, "Books — Daily Progress"));
@@ -362,7 +392,7 @@ public class MainActivity extends Activity {
         if (daySessions.isEmpty()) {
             tabContentContainer.addView(createEmptyCard(
                     "No study sessions logged for " + DateUtil.formatShortDate(selectedDateIso)
-                            + ".\nTap \"Log Study\" below to start Day 1 and schedule Day 3, 7, 21, 45 revisions."));
+                            + ".\nTap \"Log Study\" below to schedule reviews via " + activeMethod.title + "."));
         } else {
             for (StudySession s : daySessions) {
                 tabContentContainer.addView(createSessionCard(s, todayIso));
@@ -382,7 +412,8 @@ public class MainActivity extends Activity {
 
     private void renderMustFollowSection(final String todayIso,
                                          List<RevisionTask> dueTodayTasks,
-                                         List<BookDailySummary> todaySummaries) {
+                                         List<BookDailySummary> todaySummaries,
+                                         StudyMethod.Preset activeMethod) {
         List<BookDailySummary> pendingBooks = new ArrayList<>();
         for (BookDailySummary bs : todaySummaries) {
             if (bs.studyMinutes < bs.book.dailyGoalMinutes) {
@@ -408,7 +439,7 @@ public class MainActivity extends Activity {
         if (totalMustFollow == 0) {
             LinearLayout doneCard = UiHelper.createCard(this);
             TextView tvDone = new TextView(this);
-            tvDone.setText("All 1-3-7-21-45 revisions due today and daily book goals are complete ✓");
+            tvDone.setText("All revisions due today and daily book goals are complete ✓ (" + activeMethod.title + ")");
             tvDone.setTextColor(getColor(R.color.accent_success));
             tvDone.setTextSize(13f);
             tvDone.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -417,12 +448,10 @@ public class MainActivity extends Activity {
             return;
         }
 
-        // Pending Revisions Due Today / Overdue
         for (RevisionTask rt : dueTodayTasks) {
             tabContentContainer.addView(createRevisionTaskCard(rt, todayIso));
         }
 
-        // Remaining Book Study Targets for Today
         if (!pendingBooks.isEmpty()) {
             LinearLayout goalsCard = UiHelper.createCard(this);
             TextView gTitle = new TextView(this);
@@ -558,13 +587,23 @@ public class MainActivity extends Activity {
         TextView bookPill = UiHelper.createPill(this, s.bookName, UiHelper.softColor(bookColor), bookColor);
         header.addView(bookPill);
 
-        TextView day1Pill = UiHelper.createPill(this, "Day 1",
+        StudyMethod.Preset mPreset = StudyMethod.findById(s.methodId);
+        TextView methodPill = UiHelper.createPill(this, mPreset.id,
                 getColor(R.color.bg_surface_alt), getColor(R.color.text_secondary));
-        LinearLayout.LayoutParams d1Lp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams mpLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        d1Lp.leftMargin = UiHelper.dp(this, 6);
-        day1Pill.setLayoutParams(d1Lp);
-        header.addView(day1Pill);
+        mpLp.leftMargin = UiHelper.dp(this, 6);
+        methodPill.setLayoutParams(mpLp);
+        header.addView(methodPill);
+
+        if (s.confidence > 0) {
+            TextView confPill = createConfidencePill(s.confidence);
+            LinearLayout.LayoutParams cpLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cpLp.leftMargin = UiHelper.dp(this, 6);
+            confPill.setLayoutParams(cpLp);
+            header.addView(confPill);
+        }
 
         View spacer = new View(this);
         spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -596,7 +635,6 @@ public class MainActivity extends Activity {
             card.addView(tvNotes);
         }
 
-        // 2x2 Grid of 1-3-7-21-45 Checkmark Pills (Day 3, Day 7, Day 21, Day 45)
         for (int rowIdx = 0; rowIdx < s.revisions.size(); rowIdx += 2) {
             LinearLayout revRow = new LinearLayout(this);
             revRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -629,9 +667,22 @@ public class MainActivity extends Activity {
         return card;
     }
 
+    private TextView createConfidencePill(int confidence) {
+        if (confidence == StudySession.CONFIDENCE_RED) {
+            return UiHelper.createPill(this, "Weak",
+                    getColor(R.color.accent_danger_soft), getColor(R.color.accent_danger));
+        }
+        if (confidence == StudySession.CONFIDENCE_AMBER) {
+            return UiHelper.createPill(this, "Okay",
+                    getColor(R.color.accent_revision_soft), getColor(R.color.accent_revision));
+        }
+        return UiHelper.createPill(this, "Strong",
+                getColor(R.color.accent_success_soft), getColor(R.color.accent_success));
+    }
+
     private View createCheckmarkPill(final StudySession s, final SessionRevision sr, String todayIso) {
         RevisionScheduler.DueStatus status = RevisionScheduler.classify(sr.dueDate, sr.done, todayIso);
-        String stageName = RevisionScheduler.getStageLabel(sr.stage);
+        String stageName = RevisionScheduler.getStageLabel(sr);
         String label;
         int bgColor;
         int txtColor;
@@ -690,8 +741,9 @@ public class MainActivity extends Activity {
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
         TextView tvSub = new TextView(this);
-        String stageText = RevisionScheduler.getStageLabel(log.stage)
-                + " — " + RevisionScheduler.getStageDescription(log.stage);
+        String stageText = (log.stageLabel != null && !log.stageLabel.isEmpty())
+                ? log.stageLabel
+                : RevisionScheduler.getStageLabel(log.stage);
         tvSub.setText(log.bookName + "  •  " + stageText);
         tvSub.setTextColor(getColor(R.color.text_secondary));
         tvSub.setTextSize(12f);
@@ -709,7 +761,7 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    // ==================== TAB 2: REVISIONS (1-3-7-21-45) ====================
+    // ==================== TAB 2: REVISIONS ====================
 
     private void renderRevisionsTab(String todayIso) {
         List<RevisionTask> allTasks = repo.getAllRevisionTasks(todayIso, revBookFilterId);
@@ -815,7 +867,7 @@ public class MainActivity extends Activity {
         if (filtered.isEmpty()) {
             String emptyMsg;
             if (revStatusFilter == REV_FILTER_DUE) {
-                emptyMsg = "No revisions due today under 1-3-7-21-45! Check Upcoming for scheduled dates.";
+                emptyMsg = "No revisions due today! Check Upcoming for scheduled dates.";
             } else if (revStatusFilter == REV_FILTER_DONE) {
                 emptyMsg = "No completed revisions yet. Check off a revision when you review a topic.";
             } else {
@@ -848,7 +900,7 @@ public class MainActivity extends Activity {
         TextView bookPill = UiHelper.createPill(this, rt.session.bookName, UiHelper.softColor(bookColor), bookColor);
         badges.addView(bookPill);
 
-        String stageText = RevisionScheduler.getStageLabel(rt.revision.stage);
+        String stageText = RevisionScheduler.getStageLabel(rt.revision);
         TextView stagePill = UiHelper.createPill(this, stageText,
                 getColor(R.color.bg_surface_alt), getColor(R.color.text_secondary));
         LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
@@ -892,7 +944,7 @@ public class MainActivity extends Activity {
         left.addView(tvTopic);
 
         TextView tvMeta = new TextView(this);
-        String meta = RevisionScheduler.getStageDescription(rt.revision.stage)
+        String meta = RevisionScheduler.getStageDescription(rt.session.methodId, rt.revision.stage, rt.revision.intervalDays)
                 + " • Day 1: " + DateUtil.formatShortDate(rt.session.studyDate)
                 + " (" + FormatUtil.formatMinutes(rt.session.durationMinutes) + ")";
         if (rt.revision.done && rt.revision.durationMinutes > 0) {
@@ -1026,7 +1078,7 @@ public class MainActivity extends Activity {
                 getColor(R.color.text_primary), null));
         statsRow.addView(createMetricColumn("All Revised", FormatUtil.formatMinutes(bs.totalAllTimeRevisionMinutes),
                 getColor(R.color.accent_revision), null));
-        statsRow.addView(createMetricColumn("4/4 Mastered",
+        statsRow.addView(createMetricColumn("Completed",
                 bs.fullyRevisedSessionsCount + "/" + bs.totalSessionsCount,
                 getColor(R.color.accent_success), null));
         card.addView(statsRow);
@@ -1073,7 +1125,7 @@ public class MainActivity extends Activity {
 
     // ==================== TAB 4: REPORT / STATS ====================
 
-    private void renderStatsTab(String todayIso) {
+    private void renderStatsTab(String todayIso, StudyMethod.Preset activeMethod) {
         OverallStats stats = repo.getOverallStats(todayIso);
         List<DayTotal> weekTotals = repo.getLastNDaysTotals(todayIso, 7);
 
@@ -1119,7 +1171,7 @@ public class MainActivity extends Activity {
 
         LinearLayout overallCard = UiHelper.createCard(this);
         TextView ovTitle = new TextView(this);
-        ovTitle.setText("Overall Study & Revision (1-3-7-21-45)");
+        ovTitle.setText("Overall Study & Revision");
         ovTitle.setTextColor(getColor(R.color.text_primary));
         ovTitle.setTextSize(15f);
         ovTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -1183,10 +1235,64 @@ public class MainActivity extends Activity {
             tabContentContainer.addView(card);
         }
 
+        // Study Methods & Techniques Card
+        tabContentContainer.addView(UiHelper.createSectionTitle(this, "Study Method & Techniques"));
+        LinearLayout methodCard = UiHelper.createCard(this);
+        TextView mTitle = new TextView(this);
+        mTitle.setText("Active Method: " + activeMethod.title);
+        mTitle.setTextColor(getColor(R.color.text_primary));
+        mTitle.setTextSize(14.5f);
+        mTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        methodCard.addView(mTitle);
+
+        TextView mDesc = new TextView(this);
+        mDesc.setText("Best used for: " + activeMethod.bestUsedFor);
+        mDesc.setTextColor(getColor(R.color.text_secondary));
+        mDesc.setTextSize(12.5f);
+        mDesc.setPadding(0, UiHelper.dp(this, 4), 0, 0);
+        methodCard.addView(mDesc);
+
+        String examDate = AppPrefs.getExamDate(this);
+        if (examDate != null) {
+            TextView mExam = new TextView(this);
+            mExam.setText("Target Exam Date: " + DateUtil.formatShortDate(examDate));
+            mExam.setTextColor(getColor(R.color.accent_revision));
+            mExam.setTextSize(12f);
+            mExam.setPadding(0, UiHelper.dp(this, 4), 0, 0);
+            methodCard.addView(mExam);
+        }
+
+        LinearLayout mBtns = new LinearLayout(this);
+        mBtns.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mbLp.topMargin = UiHelper.dp(this, 10);
+        mBtns.setLayoutParams(mbLp);
+
+        TextView btnSwitchMethod = UiHelper.createChip(this, "Switch Method", true);
+        btnSwitchMethod.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openChangeMethodScreen();
+            }
+        });
+        TextView btnTechGuide = UiHelper.createChip(this, "Techniques Guide", false);
+        btnTechGuide.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showStudyTechniquesDialog();
+            }
+        });
+        mBtns.addView(btnSwitchMethod);
+        mBtns.addView(btnTechGuide);
+        methodCard.addView(mBtns);
+        tabContentContainer.addView(methodCard);
+
+        // Backup & Restore Card
         tabContentContainer.addView(UiHelper.createSectionTitle(this, "Data Backup & Restore"));
         LinearLayout backupCard = UiHelper.createCard(this);
         TextView bkDesc = new TextView(this);
-        bkDesc.setText("Export all books, study sessions, and 1-3-7-21-45 revision history to a portable JSON file, or restore from an existing backup.");
+        bkDesc.setText("Export all books, study sessions, and spaced-repetition history to a portable JSON file, or restore from an existing backup.");
         bkDesc.setTextColor(getColor(R.color.text_secondary));
         bkDesc.setTextSize(12.5f);
         backupCard.addView(bkDesc);
@@ -1217,6 +1323,7 @@ public class MainActivity extends Activity {
         backupCard.addView(bkBtns);
         tabContentContainer.addView(backupCard);
 
+        // About StudyEcho Card
         tabContentContainer.addView(UiHelper.createSectionTitle(this, "About StudyEcho"));
         LinearLayout aboutCard = UiHelper.createCard(this);
         TextView aboutTitle = new TextView(this);
@@ -1251,6 +1358,48 @@ public class MainActivity extends Activity {
 
     // ==================== DIALOGS & ACTIONS ====================
 
+    private void showStudyTechniquesDialog() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiHelper.dp(this, 14);
+        container.setPadding(pad, pad, pad, pad);
+
+        for (StudyMethod.Technique t : StudyMethod.getAllTechniques()) {
+            LinearLayout card = UiHelper.createCard(this);
+            TextView tvTitle = new TextView(this);
+            tvTitle.setText(t.title);
+            tvTitle.setTextColor(getColor(R.color.text_primary));
+            tvTitle.setTextSize(14.5f);
+            tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+
+            TextView tvBest = UiHelper.createPill(this, t.bestUsedFor,
+                    getColor(R.color.accent_primary_soft), getColor(R.color.accent_primary));
+            LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bLp.topMargin = UiHelper.dp(this, 6);
+            tvBest.setLayoutParams(bLp);
+
+            TextView tvHow = new TextView(this);
+            tvHow.setText(t.howTo);
+            tvHow.setTextColor(getColor(R.color.text_secondary));
+            tvHow.setTextSize(12.5f);
+            tvHow.setPadding(0, UiHelper.dp(this, 6), 0, 0);
+
+            card.addView(tvTitle);
+            card.addView(tvBest);
+            card.addView(tvHow);
+            container.addView(card);
+        }
+        sv.addView(container);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Famous Study Techniques")
+                .setView(sv)
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
     private void showLogStudyDialog(final StudySession existing, long preselectBookId, String defaultDateIso) {
         List<Book> books = repo.getBooks(false);
         if (books.isEmpty()) {
@@ -1266,10 +1415,12 @@ public class MainActivity extends Activity {
         final LinearLayout llRecentTopics = dialogView.findViewById(R.id.ll_recent_topics);
         final TextView btnStudyDate = dialogView.findViewById(R.id.btn_study_date);
         TextView btnDateToday = dialogView.findViewById(R.id.btn_date_today);
+        final Spinner spMethod = dialogView.findViewById(R.id.sp_method);
         final TextView tvRevPreview = dialogView.findViewById(R.id.tv_rev_preview);
         LinearLayout llDurationPresets = dialogView.findViewById(R.id.ll_duration_presets);
         final EditText etHours = dialogView.findViewById(R.id.et_hours);
         final EditText etMinutes = dialogView.findViewById(R.id.et_minutes);
+        final LinearLayout llConfidence = dialogView.findViewById(R.id.ll_confidence_chips);
         final EditText etNotes = dialogView.findViewById(R.id.et_notes);
 
         ArrayAdapter<Book> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, books);
@@ -1286,20 +1437,54 @@ public class MainActivity extends Activity {
             }
         }
 
+        List<StudyMethod.Preset> presetsList = StudyMethod.getAllPresets();
+        ArrayAdapter<StudyMethod.Preset> methodAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, presetsList);
+        methodAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spMethod.setAdapter(methodAdapter);
+
+        String targetMethodId = existing != null ? existing.methodId : AppPrefs.getDefaultMethodId(this);
+        for (int i = 0; i < presetsList.size(); i++) {
+            if (presetsList.get(i).id.equals(targetMethodId)) {
+                spMethod.setSelection(i);
+                break;
+            }
+        }
+
+        final String examDate = AppPrefs.getExamDate(this);
         final String[] chosenDate = {existing != null ? existing.studyDate : defaultDateIso};
-        final Runnable updateDateUi = new Runnable() {
+        final Runnable updateSchedulePreview = new Runnable() {
             @Override
             public void run() {
                 btnStudyDate.setText("Day 1: " + DateUtil.formatFriendlyDate(chosenDate[0], DateUtil.todayIso()));
-                String d3 = DateUtil.formatShortDate(RevisionScheduler.computeDueDate(chosenDate[0], 1));
-                String d7 = DateUtil.formatShortDate(RevisionScheduler.computeDueDate(chosenDate[0], 2));
-                String d21 = DateUtil.formatShortDate(RevisionScheduler.computeDueDate(chosenDate[0], 3));
-                String d45 = DateUtil.formatShortDate(RevisionScheduler.computeDueDate(chosenDate[0], 4));
-                tvRevPreview.setText("1-3-7-21-45 Reviews: Day 3 (" + d3 + ") • Day 7 (" + d7
-                        + ") • Day 21 (" + d21 + ") • Day 45 (" + d45 + ")");
+                StudyMethod.Preset selMethod = (StudyMethod.Preset) spMethod.getSelectedItem();
+                if (selMethod == null) {
+                    return;
+                }
+                List<StudyMethod.PlannedCheckpoint> plan = selMethod.planCheckpoints(chosenDate[0], examDate);
+                StringBuilder sb = new StringBuilder();
+                sb.append("Scheduled: ");
+                for (int i = 0; i < plan.size(); i++) {
+                    if (i > 0) {
+                        sb.append(" • ");
+                    }
+                    StudyMethod.PlannedCheckpoint cp = plan.get(i);
+                    sb.append(cp.label).append(" (").append(DateUtil.formatShortDate(cp.dueDate)).append(")");
+                }
+                tvRevPreview.setText(sb.toString());
             }
         };
-        updateDateUi.run();
+        updateSchedulePreview.run();
+
+        spMethod.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                updateSchedulePreview.run();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
 
         btnStudyDate.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1308,7 +1493,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onPicked(String picked) {
                         chosenDate[0] = picked;
-                        updateDateUi.run();
+                        updateSchedulePreview.run();
                     }
                 });
             }
@@ -1317,7 +1502,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 chosenDate[0] = DateUtil.todayIso();
-                updateDateUi.run();
+                updateSchedulePreview.run();
             }
         });
 
@@ -1382,6 +1567,35 @@ public class MainActivity extends Activity {
             llDurationPresets.addView(chip);
         }
 
+        final int[] selectedConfidence = {existing != null ? existing.confidence : StudySession.CONFIDENCE_NONE};
+        final Runnable renderConfidenceChips = new Runnable() {
+            @Override
+            public void run() {
+                llConfidence.removeAllViews();
+                int[] vals = {
+                    StudySession.CONFIDENCE_NONE,
+                    StudySession.CONFIDENCE_RED,
+                    StudySession.CONFIDENCE_AMBER,
+                    StudySession.CONFIDENCE_GREEN
+                };
+                String[] names = {"None", "Weak (Red)", "Okay (Amber)", "Strong (Green)"};
+                final Runnable self = this;
+                for (int i = 0; i < vals.length; i++) {
+                    final int val = vals[i];
+                    TextView chip = UiHelper.createChip(MainActivity.this, names[i], selectedConfidence[0] == val);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            selectedConfidence[0] = val;
+                            self.run();
+                        }
+                    });
+                    llConfidence.addView(chip);
+                }
+            }
+        };
+        renderConfidenceChips.run();
+
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle(existing == null ? "Log Study Session (Day 1)" : "Edit Study Session")
                 .setView(dialogView)
@@ -1405,7 +1619,8 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         Book selectedBook = (Book) spBook.getSelectedItem();
-                        if (selectedBook == null) {
+                        StudyMethod.Preset selectedMethod = (StudyMethod.Preset) spMethod.getSelectedItem();
+                        if (selectedBook == null || selectedMethod == null) {
                             return;
                         }
                         String topic = etTopic.getText().toString().trim();
@@ -1422,12 +1637,14 @@ public class MainActivity extends Activity {
                         }
                         String notes = etNotes.getText().toString().trim();
                         if (existing == null) {
-                            repo.insertSession(selectedBook.id, topic, chosenDate[0], totalMin, notes);
+                            repo.insertSession(selectedBook.id, topic, chosenDate[0], totalMin, notes,
+                                    selectedMethod.id, examDate, selectedConfidence[0]);
                             Toast.makeText(MainActivity.this,
-                                    "Logged " + FormatUtil.formatMinutes(totalMin) + " • Day 3, 7, 21, 45 scheduled",
+                                    "Logged " + FormatUtil.formatMinutes(totalMin) + " • " + selectedMethod.id,
                                     Toast.LENGTH_SHORT).show();
                         } else {
-                            repo.updateSession(existing.id, selectedBook.id, topic, chosenDate[0], totalMin, notes);
+                            repo.updateSession(existing.id, selectedBook.id, topic, chosenDate[0], totalMin, notes,
+                                    selectedMethod.id, examDate, selectedConfidence[0]);
                             Toast.makeText(MainActivity.this, "Session updated", Toast.LENGTH_SHORT).show();
                         }
                         dialog.dismiss();
@@ -1447,10 +1664,13 @@ public class MainActivity extends Activity {
         LinearLayout llPresets = view.findViewById(R.id.ll_rev_presets);
         final EditText etRevMin = view.findViewById(R.id.et_rev_minutes);
         final TextView btnRevDate = view.findViewById(R.id.btn_rev_date);
+        TextView tvConfLabel = view.findViewById(R.id.tv_rev_confidence_label);
+        final LinearLayout llRevConf = view.findViewById(R.id.ll_rev_confidence);
 
         int bookColor = UiHelper.parseColorSafe(s.bookColorHex, getColor(R.color.accent_primary));
-        String stageHeader = RevisionScheduler.getStageLabel(sr.stage)
-                + " — " + RevisionScheduler.getStageDescription(sr.stage);
+        String stageName = RevisionScheduler.getStageLabel(sr);
+        String stageHeader = stageName + " — "
+                + RevisionScheduler.getStageDescription(s.methodId, sr.stage, sr.intervalDays);
         tvBook.setText(s.bookName + "  •  " + stageHeader);
         tvBook.setTextColor(bookColor);
         tvTopic.setText(s.topic);
@@ -1490,14 +1710,48 @@ public class MainActivity extends Activity {
             }
         });
 
+        final boolean isAdaptive = StudyMethod.ID_ADAPTIVE.equals(s.methodId);
+        tvConfLabel.setText(isAdaptive
+                ? "Recall Confidence (schedules next adaptive check)"
+                : "Recall Confidence (Traffic-Light)");
+        final int[] chosenConf = {s.confidence > 0 ? s.confidence : StudySession.CONFIDENCE_AMBER};
+        final Runnable renderRevConf = new Runnable() {
+            @Override
+            public void run() {
+                llRevConf.removeAllViews();
+                int[] vals = {
+                    StudySession.CONFIDENCE_RED,
+                    StudySession.CONFIDENCE_AMBER,
+                    StudySession.CONFIDENCE_GREEN
+                };
+                String[] labels = isAdaptive
+                        ? new String[] {"Hard (+2d)", "Good (+7d)", "Easy (+15d)"}
+                        : new String[] {"Weak (Red)", "Okay (Amber)", "Strong (Green)"};
+                final Runnable self = this;
+                for (int i = 0; i < vals.length; i++) {
+                    final int val = vals[i];
+                    TextView chip = UiHelper.createChip(MainActivity.this, labels[i], chosenConf[0] == val);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            chosenConf[0] = val;
+                            self.run();
+                        }
+                    });
+                    llRevConf.addView(chip);
+                }
+            }
+        };
+        renderRevConf.run();
+
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(sr.done ? "Revision Completed ✓" : "Complete " + RevisionScheduler.getStageLabel(sr.stage))
+                .setTitle(sr.done ? "Revision Completed ✓" : "Complete " + stageName)
                 .setView(view)
                 .setPositiveButton(sr.done ? "Update" : "Mark Done ✓", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int w) {
                         int mins = FormatUtil.safeParseNonNegInt(etRevMin.getText().toString(), 0);
-                        repo.completeRevision(s.id, sr.stage, revDate[0], mins);
+                        repo.completeRevision(s.id, sr.stage, revDate[0], mins, chosenConf[0]);
                         refreshUi();
                     }
                 })
@@ -1519,7 +1773,7 @@ public class MainActivity extends Activity {
         final List<String> options = new ArrayList<>();
         options.add("Edit Study Session");
         for (SessionRevision sr : s.revisions) {
-            String lbl = RevisionScheduler.getStageLabel(sr.stage);
+            String lbl = RevisionScheduler.getStageLabel(sr);
             options.add(sr.done ? "Edit / Uncheck " + lbl : "Complete " + lbl);
         }
         options.add("Delete Session");
@@ -1547,7 +1801,7 @@ public class MainActivity extends Activity {
     private void confirmDeleteSession(final StudySession s) {
         new AlertDialog.Builder(this)
                 .setTitle("Delete Session?")
-                .setMessage("Delete \"" + s.topic + "\" and its 1-3-7-21-45 revision checkpoints?")
+                .setMessage("Delete \"" + s.topic + "\" and its revision checkpoints?")
                 .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int w) {
@@ -1690,7 +1944,7 @@ public class MainActivity extends Activity {
                     if (i > 0) {
                         sb.append(" • ");
                     }
-                    sb.append(sr.done ? "✓" : "☐").append("D").append(sr.intervalDays);
+                    sb.append(sr.done ? "✓" : "☐").append(RevisionScheduler.getStageLabel(sr));
                 }
                 TextView tvSub = new TextView(this);
                 tvSub.setText(sb.toString());
@@ -1757,7 +2011,8 @@ public class MainActivity extends Activity {
     // ==================== JSON BACKUP & RESTORE ====================
 
     private void showBackupRestoreDialog() {
-        BackupJsonCodec.BackupPayload current = repo.exportBackupPayload(DateUtil.todayIso());
+        BackupJsonCodec.BackupPayload current = repo.exportBackupPayload(
+                DateUtil.todayIso(), AppPrefs.getDefaultMethodId(this), AppPrefs.getExamDate(this));
         String summary = "Current data: " + current.books.size() + " books, "
                 + current.sessions.size() + " study sessions, "
                 + current.sessionRevisions.size() + " revision checkpoints.\n\n"
@@ -1810,6 +2065,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CHANGE_METHOD) {
+            if (resultCode == RESULT_OK) {
+                refreshUi();
+            }
+            return;
+        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
@@ -1823,7 +2084,8 @@ public class MainActivity extends Activity {
 
     private void performExportToUri(Uri uri) {
         try {
-            BackupJsonCodec.BackupPayload payload = repo.exportBackupPayload(DateUtil.todayIso());
+            BackupJsonCodec.BackupPayload payload = repo.exportBackupPayload(
+                    DateUtil.todayIso(), AppPrefs.getDefaultMethodId(this), AppPrefs.getExamDate(this));
             String json = BackupJsonCodec.encode(payload);
             try (OutputStream os = getContentResolver().openOutputStream(uri)) {
                 if (os == null) {
@@ -1862,6 +2124,10 @@ public class MainActivity extends Activity {
                         public void onClick(DialogInterface d, int w) {
                             try {
                                 repo.restoreFromBackup(payload);
+                                if (payload.defaultMethodId != null) {
+                                    AppPrefs.setDefaultMethodId(MainActivity.this, payload.defaultMethodId);
+                                }
+                                AppPrefs.setExamDate(MainActivity.this, payload.examDate);
                                 revBookFilterId = -1L;
                                 selectedDateIso = DateUtil.todayIso();
                                 refreshUi();
@@ -1954,7 +2220,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.2";
+            return "1.3";
         }
     }
 }

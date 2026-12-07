@@ -1,10 +1,11 @@
 package com.antigem.rajexamtracker.logic;
 
+import com.antigem.rajexamtracker.model.SessionRevision;
+
 import java.util.List;
 
 /**
- * Expanded Spaced Repetition (1-3-7-21-45) rules and streak calculation.
- * Day 1 = initial study session; revisions scheduled at Day 3, Day 7, Day 21, and Day 45.
+ * Spaced-repetition classification, stage labels, and study streak computation.
  */
 public final class RevisionScheduler {
 
@@ -44,11 +45,31 @@ public final class RevisionScheduler {
         return STAGE_SHORT_LABELS[stage - 1];
     }
 
-    public static String getStageDescription(int stage) {
-        if (stage < 1 || stage > STAGE_DESCRIPTIONS.length) {
+    public static String getStageLabel(SessionRevision sr) {
+        if (sr == null) {
             return "";
         }
-        return STAGE_DESCRIPTIONS[stage - 1];
+        if (sr.stageLabel != null && !sr.stageLabel.trim().isEmpty()) {
+            return sr.stageLabel;
+        }
+        if (sr.intervalDays > 0) {
+            return "Day " + sr.intervalDays;
+        }
+        return getStageLabel(sr.stage);
+    }
+
+    public static String getStageDescription(String methodId, int stage, int intervalDays) {
+        StudyMethod.Preset preset = StudyMethod.findById(methodId);
+        if (preset.countdown && intervalDays > 0) {
+            return "Countdown review (" + preset.title + ")";
+        }
+        if (preset.adaptive) {
+            return "Adaptive review (rate Hard / Good / Easy)";
+        }
+        if (StudyMethod.ID_EXPANDED.equals(preset.id) && stage >= 1 && stage <= STAGE_DESCRIPTIONS.length) {
+            return STAGE_DESCRIPTIONS[stage - 1];
+        }
+        return preset.title + " • Review " + stage;
     }
 
     public static String computeDueDate(String studyDateIso, int stage) {

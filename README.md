@@ -1,17 +1,22 @@
 # StudyEcho
 
-An open-source, offline-first Android app for tracking daily study sessions, book-wise goals, and **1-3-7-21-45** spaced-repetition revisions for competitive and academic exams.
+An open-source, offline-first Android app for tracking daily study sessions, book-wise goals, and **multi-method spaced-repetition revisions** for competitive and academic exams.
 
 Built in **pure Java** using standard Android Framework APIs (`Activity`, `android.widget.*`, `SQLiteOpenHelper`, `AppWidgetProvider`, Storage Access Framework) — no Gradle, Kotlin, AndroidX, or external dependencies.
 
 ## Features
 
-- **1-3-7-21-45 Spaced Repetition**:
-  - **Day 1**: Log a study session (book, topic/chapter, duration, notes).
-  - **Day 3 (+3d)**: First quick review.
-  - **Day 7 (+7d)**: Second review.
-  - **Day 21 (+21d)**: Third review (monthly memory lock).
-  - **Day 45 (+45d)**: Final check before mocks or exams.
+- **First-Launch Study Method Onboarding & Switcher**:
+  - Pick your preferred spaced-repetition schedule on first launch (with **"Best used for"** descriptions) or switch anytime:
+    - **Expanded Long-Term (`1-3-7-21-45`)** — Long-term exams where you must retain facts, formulas, or history months after studying.
+    - **7-Day Sprint (`1-4-7`)** — Short-term sprints, weekly mock prep, and smaller topics.
+    - **Two-Week Intensive (`1-2-4-7-14`)** — Dense facts (articles, dates, vocabulary, shortcuts) where a Day 2 check stops rapid forgetting.
+    - **Classic Monthly Cycle (`1-3-7-14-30`)** — Classic 1-month exam cycle; slightly tighter intervals than `1-3-7-21-45`.
+    - **Minimalist 5-Week (`1-7-16-35`)** — Minimalist long-term schedule—only 3 revisions after Day 1 across ~5 weeks.
+    - **2-3-5-7 Exam Countdown** — Final-month exam countdown—revising a topic 7, 5, 3, and 2 days before a target exam date (or `+2, +3, +5, +7` fallback).
+    - **Adaptive Confidence (Leitner / SM-2)** — Dynamic intervals: `Hard (+2d)`, `Good (+7d)`, `Easy (+15d)` reschedule your next check as you review.
+- **Traffic-Light Tagging & Study Techniques Guide**:
+  - Tag sessions `Weak (Red)`, `Okay (Amber)`, or `Strong (Green)` and access an in-app guide covering Active Recall & Blurting, Feynman Technique, Interleaving, Pomodoro / 50-10 Blocks, and SQ3R.
 - **Today's Must-Follow Events**:
   - Top checklist on the **Today** tab highlighting all overdue/due-today revisions and remaining daily book study targets.
 - **Android Home Screen Widget**:
@@ -28,11 +33,12 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
 
 ## Project Structure
 
-- `AndroidManifest.xml` — App manifest, launcher activity, and home-screen widget receiver (`versionCode 3`, `v1.2`).
+- `AndroidManifest.xml` — App manifest, launcher activity, onboarding activity, and home-screen widget receiver (`versionCode 4`, `v1.3`).
 - `src/com/antigem/rajexamtracker/`
   - `MainActivity.java` — Single-activity 4-tab UI (`Today`, `Revisions`, `Books`, `Report`), dialogs, and SAF JSON backup/restore.
-  - `data/` — `TrackerDbHelper.java` (SQLite schema v2 + v1->v2 migration) and `TrackerRepository.java`.
-  - `logic/` — Pure-Java `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
+  - `OnboardingActivity.java` — First-launch study method selector and method switcher.
+  - `data/` — `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + v1->v2->v3 migrations), and `TrackerRepository.java`.
+  - `logic/` — Pure-Java `StudyMethod.java`, `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
   - `model/` — `Book`, `StudySession`, `SessionRevision`, `RevisionTask`, `RevisionLog`, `BookDailySummary`, `DayTotal`, `OverallStats`.
   - `ui/` — `StudyBarChartView.java` and `UiHelper.java`.
   - `widget/` — `TodayWidgetProvider.java`.

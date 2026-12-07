@@ -58,7 +58,7 @@ public class TodayWidgetProvider extends AppWidgetProvider {
         int revMin = 0;
         List<String> lines = new ArrayList<>();
         for (RevisionTask t : dueTasks) {
-            String stageLabel = RevisionScheduler.getStageLabel(t.revision.stage);
+            String stageLabel = RevisionScheduler.getStageLabel(t.revision);
             String tag = t.status == RevisionScheduler.DueStatus.OVERDUE ? "Overdue" : "Today";
             lines.add("• " + t.session.topic + " (" + stageLabel + " • " + tag + ")");
         }

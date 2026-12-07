@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteDatabase;
 import com.antigem.rajexamtracker.logic.BackupJsonCodec;
 import com.antigem.rajexamtracker.logic.DateUtil;
 import com.antigem.rajexamtracker.logic.RevisionScheduler;
+import com.antigem.rajexamtracker.logic.StudyMethod;
 import com.antigem.rajexamtracker.model.Book;
 import com.antigem.rajexamtracker.model.BookDailySummary;
 import com.antigem.rajexamtracker.model.DayTotal;
@@ -25,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Single data-access repository backed by SQLite for books, study sessions, and 1-3-7-21-45 revisions.
+ * Single data-access repository backed by SQLite for books, study sessions, and spaced-repetition checkpoints.
  */
 public class TrackerRepository {
 
@@ -77,9 +78,13 @@ public class TrackerRepository {
         db.delete(TrackerDbHelper.T_BOOKS, "id = ?", new String[] {String.valueOf(bookId)});
     }
 
-    // --- Study Sessions (Day 1 -> schedules Day 3, 7, 21, 45) ---
+    // --- Study Sessions (Day 1 -> schedules checkpoints according to StudyMethod) ---
 
-    public long insertSession(long bookId, String topic, String studyDateIso, int durationMinutes, String notes) {
+    public long insertSession(long bookId, String topic, String studyDateIso, int durationMinutes,
+                              String notes, String methodId, String examDateIso, int confidence) {
+        StudyMethod.Preset preset = StudyMethod.findById(methodId);
+        List<StudyMethod.PlannedCheckpoint> plan = preset.planCheckpoints(studyDateIso, examDateIso);
+
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         long now = System.currentTimeMillis();
         db.beginTransaction();
@@ -90,16 +95,19 @@ public class TrackerRepository {
             cv.put("study_date", studyDateIso);
             cv.put("duration_minutes", Math.max(1, durationMinutes));
             cv.put("notes", notes == null ? "" : notes.trim());
+            cv.put("method_id", preset.id);
+            cv.put("confidence", confidence);
             cv.put("created_at", now);
             long sessionId = db.insertOrThrow(TrackerDbHelper.T_SESSIONS, null, cv);
 
-            for (int stage = 1; stage <= RevisionScheduler.stageCount(); stage++) {
+            for (StudyMethod.PlannedCheckpoint cp : plan) {
                 ContentValues rcv = new ContentValues();
                 rcv.put("session_id", sessionId);
                 rcv.put("book_id", bookId);
-                rcv.put("stage", stage);
-                rcv.put("interval_days", RevisionScheduler.getIntervalDays(stage));
-                rcv.put("due_date", RevisionScheduler.computeDueDate(studyDateIso, stage));
+                rcv.put("stage", cp.stage);
+                rcv.put("interval_days", cp.intervalDays);
+                rcv.put("stage_label", cp.label);
+                rcv.put("due_date", cp.dueDate);
                 rcv.put("done", 0);
                 rcv.putNull("done_date");
                 rcv.put("duration_minutes", 0);
@@ -114,25 +122,71 @@ public class TrackerRepository {
         }
     }
 
-    public void updateSession(long sessionId, long bookId, String topic, String studyDateIso, int durationMinutes, String notes) {
+    public void updateSession(long sessionId, long bookId, String topic, String studyDateIso,
+                              int durationMinutes, String notes, String methodId, String examDateIso, int confidence) {
+        StudyMethod.Preset preset = StudyMethod.findById(methodId);
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         db.beginTransaction();
         try {
+            String prevDate = null;
+            String prevMethod = null;
+            try (Cursor c = db.rawQuery("SELECT study_date, method_id FROM " + TrackerDbHelper.T_SESSIONS + " WHERE id = ?",
+                    new String[] {String.valueOf(sessionId)})) {
+                if (c.moveToFirst()) {
+                    prevDate = c.getString(0);
+                    prevMethod = c.getString(1);
+                }
+            }
+
             ContentValues cv = new ContentValues();
             cv.put("book_id", bookId);
             cv.put("topic", topic.trim());
             cv.put("study_date", studyDateIso);
             cv.put("duration_minutes", Math.max(1, durationMinutes));
             cv.put("notes", notes == null ? "" : notes.trim());
+            cv.put("method_id", preset.id);
+            cv.put("confidence", confidence);
             db.update(TrackerDbHelper.T_SESSIONS, cv, "id = ?", new String[] {String.valueOf(sessionId)});
 
-            for (int stage = 1; stage <= RevisionScheduler.stageCount(); stage++) {
+            boolean scheduleChanged = !studyDateIso.equals(prevDate) || !preset.id.equals(prevMethod);
+            if (!scheduleChanged) {
                 ContentValues rcv = new ContentValues();
                 rcv.put("book_id", bookId);
-                rcv.put("due_date", RevisionScheduler.computeDueDate(studyDateIso, stage));
                 db.update(TrackerDbHelper.T_SESSION_REVISIONS, rcv,
-                        "session_id = ? AND stage = ?",
-                        new String[] {String.valueOf(sessionId), String.valueOf(stage)});
+                        "session_id = ?", new String[] {String.valueOf(sessionId)});
+            } else {
+                Map<Integer, SessionRevision> oldByStage = new HashMap<>();
+                try (Cursor c = db.rawQuery("SELECT * FROM " + TrackerDbHelper.T_SESSION_REVISIONS + " WHERE session_id = ?",
+                        new String[] {String.valueOf(sessionId)})) {
+                    while (c.moveToNext()) {
+                        SessionRevision old = readSessionRevision(c);
+                        oldByStage.put(old.stage, old);
+                    }
+                }
+                db.delete(TrackerDbHelper.T_SESSION_REVISIONS, "session_id = ?", new String[] {String.valueOf(sessionId)});
+                List<StudyMethod.PlannedCheckpoint> plan = preset.planCheckpoints(studyDateIso, examDateIso);
+                long now = System.currentTimeMillis();
+                for (StudyMethod.PlannedCheckpoint cp : plan) {
+                    SessionRevision old = oldByStage.get(cp.stage);
+                    ContentValues rcv = new ContentValues();
+                    rcv.put("session_id", sessionId);
+                    rcv.put("book_id", bookId);
+                    rcv.put("stage", cp.stage);
+                    rcv.put("interval_days", cp.intervalDays);
+                    rcv.put("stage_label", cp.label);
+                    rcv.put("due_date", cp.dueDate);
+                    if (old != null && old.done) {
+                        rcv.put("done", 1);
+                        rcv.put("done_date", old.doneDate);
+                        rcv.put("duration_minutes", old.durationMinutes);
+                    } else {
+                        rcv.put("done", 0);
+                        rcv.putNull("done_date");
+                        rcv.put("duration_minutes", 0);
+                    }
+                    rcv.put("created_at", now);
+                    db.insertOrThrow(TrackerDbHelper.T_SESSION_REVISIONS, null, rcv);
+                }
             }
 
             db.setTransactionSuccessful();
@@ -182,26 +236,50 @@ public class TrackerRepository {
         return out;
     }
 
-    // --- Revisions (1-3-7-21-45) ---
+    // --- Revisions ---
 
-    public void completeRevision(long sessionId, int stage, String revDateIso, int durationMinutes) {
-        if (stage < 1 || stage > RevisionScheduler.stageCount()) {
-            throw new IllegalArgumentException("Invalid revision stage: " + stage);
-        }
+    public void completeRevision(long sessionId, int stage, String revDateIso, int durationMinutes, int confidence) {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
-        ContentValues cv = new ContentValues();
-        cv.put("done", 1);
-        cv.put("done_date", revDateIso);
-        cv.put("duration_minutes", Math.max(0, durationMinutes));
-        db.update(TrackerDbHelper.T_SESSION_REVISIONS, cv,
-                "session_id = ? AND stage = ?",
-                new String[] {String.valueOf(sessionId), String.valueOf(stage)});
+        db.beginTransaction();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("done", 1);
+            cv.put("done_date", revDateIso);
+            cv.put("duration_minutes", Math.max(0, durationMinutes));
+            db.update(TrackerDbHelper.T_SESSION_REVISIONS, cv,
+                    "session_id = ? AND stage = ?",
+                    new String[] {String.valueOf(sessionId), String.valueOf(stage)});
+
+            if (confidence > 0) {
+                ContentValues scv = new ContentValues();
+                scv.put("confidence", confidence);
+                db.update(TrackerDbHelper.T_SESSIONS, scv, "id = ?", new String[] {String.valueOf(sessionId)});
+
+                String methodId = null;
+                try (Cursor c = db.rawQuery("SELECT method_id FROM " + TrackerDbHelper.T_SESSIONS + " WHERE id = ?",
+                        new String[] {String.valueOf(sessionId)})) {
+                    if (c.moveToFirst()) {
+                        methodId = c.getString(0);
+                    }
+                }
+                if (StudyMethod.ID_ADAPTIVE.equals(methodId)) {
+                    int nextDays = StudyMethod.getAdaptiveRescheduleDays(confidence);
+                    String nextDue = DateUtil.addDays(revDateIso, nextDays);
+                    ContentValues ncv = new ContentValues();
+                    ncv.put("due_date", nextDue);
+                    ncv.put("interval_days", nextDays);
+                    db.update(TrackerDbHelper.T_SESSION_REVISIONS, ncv,
+                            "session_id = ? AND stage = ? AND done = 0",
+                            new String[] {String.valueOf(sessionId), String.valueOf(stage + 1)});
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public void uncompleteRevision(long sessionId, int stage) {
-        if (stage < 1 || stage > RevisionScheduler.stageCount()) {
-            throw new IllegalArgumentException("Invalid revision stage: " + stage);
-        }
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put("done", 0);
@@ -229,6 +307,7 @@ public class TrackerRepository {
                 log.bookId = c.getLong(c.getColumnIndexOrThrow("book_id"));
                 log.stage = c.getInt(c.getColumnIndexOrThrow("stage"));
                 log.intervalDays = c.getInt(c.getColumnIndexOrThrow("interval_days"));
+                log.stageLabel = c.getString(c.getColumnIndexOrThrow("stage_label"));
                 log.revDate = c.getString(c.getColumnIndexOrThrow("done_date"));
                 log.durationMinutes = c.getInt(c.getColumnIndexOrThrow("duration_minutes"));
                 log.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
@@ -245,11 +324,11 @@ public class TrackerRepository {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         StringBuilder sql = new StringBuilder();
         sql.append("SELECT sr.id AS sr_id, sr.session_id AS sr_session_id, sr.book_id AS sr_book_id, ")
-                .append("sr.stage AS sr_stage, sr.interval_days AS sr_interval_days, sr.due_date AS sr_due_date, ")
-                .append("sr.done AS sr_done, sr.done_date AS sr_done_date, sr.duration_minutes AS sr_duration_minutes, ")
-                .append("sr.created_at AS sr_created_at, ")
+                .append("sr.stage AS sr_stage, sr.interval_days AS sr_interval_days, sr.stage_label AS sr_stage_label, ")
+                .append("sr.due_date AS sr_due_date, sr.done AS sr_done, sr.done_date AS sr_done_date, ")
+                .append("sr.duration_minutes AS sr_duration_minutes, sr.created_at AS sr_created_at, ")
                 .append("s.topic AS s_topic, s.study_date AS s_study_date, s.duration_minutes AS s_duration_minutes, ")
-                .append("s.notes AS s_notes, s.created_at AS s_created_at, ")
+                .append("s.notes AS s_notes, s.method_id AS s_method_id, s.confidence AS s_confidence, s.created_at AS s_created_at, ")
                 .append("b.name AS book_name, b.color_hex AS book_color ")
                 .append("FROM ").append(TrackerDbHelper.T_SESSION_REVISIONS).append(" sr ")
                 .append("JOIN ").append(TrackerDbHelper.T_SESSIONS).append(" s ON sr.session_id = s.id ")
@@ -273,6 +352,8 @@ public class TrackerRepository {
                 s.studyDate = c.getString(c.getColumnIndexOrThrow("s_study_date"));
                 s.durationMinutes = c.getInt(c.getColumnIndexOrThrow("s_duration_minutes"));
                 s.notes = c.getString(c.getColumnIndexOrThrow("s_notes"));
+                s.methodId = c.getString(c.getColumnIndexOrThrow("s_method_id"));
+                s.confidence = c.getInt(c.getColumnIndexOrThrow("s_confidence"));
                 s.createdAt = c.getLong(c.getColumnIndexOrThrow("s_created_at"));
 
                 SessionRevision sr = new SessionRevision();
@@ -281,6 +362,7 @@ public class TrackerRepository {
                 sr.bookId = s.bookId;
                 sr.stage = c.getInt(c.getColumnIndexOrThrow("sr_stage"));
                 sr.intervalDays = c.getInt(c.getColumnIndexOrThrow("sr_interval_days"));
+                sr.stageLabel = c.getString(c.getColumnIndexOrThrow("sr_stage_label"));
                 sr.dueDate = c.getString(c.getColumnIndexOrThrow("sr_due_date"));
                 sr.done = c.getInt(c.getColumnIndexOrThrow("sr_done")) == 1;
                 sr.doneDate = c.getString(c.getColumnIndexOrThrow("sr_done_date"));
@@ -370,7 +452,7 @@ public class TrackerRepository {
             }
         }
 
-        Map<Long, int[]> allTimeStudyMap = new HashMap<>(); // [studyMin, totalSessions]
+        Map<Long, int[]> allTimeStudyMap = new HashMap<>();
         try (Cursor c = db.rawQuery(
                 "SELECT book_id, COALESCE(SUM(duration_minutes), 0), COUNT(*) FROM "
                         + TrackerDbHelper.T_SESSIONS + " GROUP BY book_id",
@@ -380,7 +462,7 @@ public class TrackerRepository {
             }
         }
 
-        Map<Long, int[]> allRevMap = new HashMap<>(); // [revMin, pendingCount]
+        Map<Long, int[]> allRevMap = new HashMap<>();
         try (Cursor c = db.rawQuery(
                 "SELECT book_id, COALESCE(SUM(CASE WHEN done = 1 THEN duration_minutes ELSE 0 END), 0), "
                         + "COALESCE(SUM(CASE WHEN done = 0 THEN 1 ELSE 0 END), 0) "
@@ -525,12 +607,14 @@ public class TrackerRepository {
         return RevisionScheduler.computeStreak(datesDesc, todayIso);
     }
 
-    // --- Backup & Restore (JSON v2 + v1 migration) ---
+    // --- Backup & Restore (JSON v3 + v1/v2 migration) ---
 
-    public BackupJsonCodec.BackupPayload exportBackupPayload(String exportedAt) {
+    public BackupJsonCodec.BackupPayload exportBackupPayload(String exportedAt, String defaultMethodId, String examDate) {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
         BackupJsonCodec.BackupPayload payload = new BackupJsonCodec.BackupPayload();
         payload.exportedAt = exportedAt;
+        payload.defaultMethodId = defaultMethodId;
+        payload.examDate = examDate;
 
         try (Cursor c = db.query(TrackerDbHelper.T_BOOKS, null, null, null, null, null, "id ASC")) {
             while (c.moveToNext()) {
@@ -587,6 +671,8 @@ public class TrackerRepository {
                 cv.put("study_date", s.studyDate);
                 cv.put("duration_minutes", s.durationMinutes);
                 cv.put("notes", s.notes != null ? s.notes : "");
+                cv.put("method_id", s.methodId != null ? s.methodId : StudyMethod.ID_EXPANDED);
+                cv.put("confidence", s.confidence);
                 cv.put("created_at", s.createdAt);
                 db.insertOrThrow(TrackerDbHelper.T_SESSIONS, null, cv);
             }
@@ -600,6 +686,7 @@ public class TrackerRepository {
                 cv.put("book_id", r.bookId);
                 cv.put("stage", r.stage);
                 cv.put("interval_days", r.intervalDays);
+                cv.put("stage_label", r.stageLabel != null ? r.stageLabel : ("Day " + r.intervalDays));
                 cv.put("due_date", r.dueDate);
                 cv.put("done", r.done ? 1 : 0);
                 if (r.done && r.doneDate != null) {
@@ -681,6 +768,8 @@ public class TrackerRepository {
         s.studyDate = c.getString(c.getColumnIndexOrThrow("study_date"));
         s.durationMinutes = c.getInt(c.getColumnIndexOrThrow("duration_minutes"));
         s.notes = c.getString(c.getColumnIndexOrThrow("notes"));
+        s.methodId = c.getString(c.getColumnIndexOrThrow("method_id"));
+        s.confidence = c.getInt(c.getColumnIndexOrThrow("confidence"));
         s.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
         return s;
     }
@@ -692,6 +781,7 @@ public class TrackerRepository {
         sr.bookId = c.getLong(c.getColumnIndexOrThrow("book_id"));
         sr.stage = c.getInt(c.getColumnIndexOrThrow("stage"));
         sr.intervalDays = c.getInt(c.getColumnIndexOrThrow("interval_days"));
+        sr.stageLabel = c.getString(c.getColumnIndexOrThrow("stage_label"));
         sr.dueDate = c.getString(c.getColumnIndexOrThrow("due_date"));
         sr.done = c.getInt(c.getColumnIndexOrThrow("done")) == 1;
         sr.doneDate = c.getString(c.getColumnIndexOrThrow("done_date"));

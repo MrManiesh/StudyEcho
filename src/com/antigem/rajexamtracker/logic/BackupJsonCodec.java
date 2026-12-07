@@ -13,17 +13,19 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Pure-Java JSON encoder/decoder and validator for full backup & restore (1-3-7-21-45 rule).
- * Supports exporting schema v2 and importing both schema v2 and legacy schema v1 backups.
+ * Pure-Java JSON encoder/decoder and validator for full backup & restore.
+ * Supports exporting schema v3 and importing schema v1, v2, and v3 backups.
  */
 public final class BackupJsonCodec {
 
     public static final String APP_ID = "com.antigem.rajexamtracker";
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
 
     public static final class BackupPayload {
         public int schemaVersion = SCHEMA_VERSION;
         public String exportedAt;
+        public String defaultMethodId = StudyMethod.ID_EXPANDED;
+        public String examDate;
         public List<Book> books = new ArrayList<>();
         public List<StudySession> sessions = new ArrayList<>();
         public List<SessionRevision> sessionRevisions = new ArrayList<>();
@@ -38,7 +40,8 @@ public final class BackupJsonCodec {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("app", APP_ID);
         root.put("schema_version", SCHEMA_VERSION);
-        root.put("rule", "1-3-7-21-45");
+        root.put("default_method_id", payload.defaultMethodId != null ? payload.defaultMethodId : StudyMethod.ID_EXPANDED);
+        root.put("exam_date", payload.examDate);
         root.put("exported_at", payload.exportedAt != null ? payload.exportedAt : DateUtil.todayIso());
 
         List<Object> bookList = new ArrayList<>(payload.books.size());
@@ -64,6 +67,8 @@ public final class BackupJsonCodec {
             m.put("study_date", s.studyDate);
             m.put("duration_minutes", s.durationMinutes);
             m.put("notes", s.notes != null ? s.notes : "");
+            m.put("method_id", s.methodId != null ? s.methodId : StudyMethod.ID_EXPANDED);
+            m.put("confidence", s.confidence);
             m.put("created_at", s.createdAt);
             sessionList.add(m);
         }
@@ -77,6 +82,7 @@ public final class BackupJsonCodec {
             m.put("book_id", r.bookId);
             m.put("stage", r.stage);
             m.put("interval_days", r.intervalDays);
+            m.put("stage_label", r.stageLabel != null ? r.stageLabel : ("Day " + r.intervalDays));
             m.put("due_date", r.dueDate);
             m.put("done", r.done);
             m.put("done_date", r.doneDate);
@@ -97,13 +103,15 @@ public final class BackupJsonCodec {
             throw new IllegalArgumentException("Unrecognized backup app: " + appObj);
         }
         int version = reqInt(root, "schema_version");
-        if (version != 1 && version != SCHEMA_VERSION) {
+        if (version < 1 || version > SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported backup version: " + version);
         }
 
         BackupPayload payload = new BackupPayload();
         payload.schemaVersion = SCHEMA_VERSION;
         payload.exportedAt = optString(root, "exported_at", "");
+        payload.defaultMethodId = StudyMethod.findById(optString(root, "default_method_id", StudyMethod.ID_EXPANDED)).id;
+        payload.examDate = optIsoDateOrNull(root, "exam_date");
 
         List<Object> rawBooks = reqList(root, "books");
         Set<Long> bookIds = new HashSet<>();
@@ -143,18 +151,20 @@ public final class BackupJsonCodec {
                 throw new IllegalArgumentException("Session " + s.id + " has invalid duration: " + s.durationMinutes);
             }
             s.notes = optString(m, "notes", "");
+            s.methodId = StudyMethod.findById(optString(m, "method_id", StudyMethod.ID_EXPANDED)).id;
+            s.confidence = Math.max(0, Math.min(3, optInt(m, "confidence", 0)));
             s.createdAt = optLong(m, "created_at", System.currentTimeMillis());
             payload.sessions.add(s);
             sessionMap.put(s.id, s);
 
             if (version == 1) {
-                // Upgrade v1 session to 1-3-7-21-45 checkpoints
                 for (int stage = 1; stage <= RevisionScheduler.stageCount(); stage++) {
                     SessionRevision sr = new SessionRevision();
                     sr.sessionId = s.id;
                     sr.bookId = s.bookId;
                     sr.stage = stage;
                     sr.intervalDays = RevisionScheduler.getIntervalDays(stage);
+                    sr.stageLabel = RevisionScheduler.getStageLabel(stage);
                     sr.dueDate = RevisionScheduler.computeDueDate(s.studyDate, stage);
                     sr.createdAt = s.createdAt;
                     if (stage == 1) {
@@ -171,7 +181,7 @@ public final class BackupJsonCodec {
             }
         }
 
-        if (version == SCHEMA_VERSION) {
+        if (version >= 2) {
             List<Object> rawRevs = reqList(root, "session_revisions");
             Set<String> seenSessionStages = new HashSet<>();
             for (Object item : rawRevs) {
@@ -188,18 +198,21 @@ public final class BackupJsonCodec {
                     throw new IllegalArgumentException("Revision references unknown book_id: " + sr.bookId);
                 }
                 sr.stage = reqInt(m, "stage");
-                if (sr.stage < 1 || sr.stage > RevisionScheduler.stageCount()) {
+                if (sr.stage < 1 || sr.stage > 10) {
                     throw new IllegalArgumentException("Invalid revision stage: " + sr.stage);
                 }
                 String key = sr.sessionId + ":" + sr.stage;
                 if (!seenSessionStages.add(key)) {
                     throw new IllegalArgumentException("Duplicate revision stage for session: " + key);
                 }
-                sr.intervalDays = optInt(m, "interval_days", RevisionScheduler.getIntervalDays(sr.stage));
+                int fallbackDays = sr.stage <= RevisionScheduler.stageCount()
+                        ? RevisionScheduler.getIntervalDays(sr.stage) : sr.stage * 7;
+                sr.intervalDays = optInt(m, "interval_days", fallbackDays);
+                sr.stageLabel = optString(m, "stage_label", "Day " + sr.intervalDays);
                 String due = optString(m, "due_date", null);
                 sr.dueDate = (due != null && !due.isEmpty())
                         ? validateIsoDate(due, "due_date")
-                        : RevisionScheduler.computeDueDate(parent.studyDate, sr.stage);
+                        : DateUtil.addDays(parent.studyDate, sr.intervalDays);
                 sr.done = optBool(m, "done", false);
                 sr.doneDate = optIsoDateOrNull(m, "done_date");
                 sr.durationMinutes = Math.max(0, optInt(m, "duration_minutes", 0));

@@ -10,8 +10,9 @@ public class RevisionLog {
     public String bookName;
     public String bookColorHex;
     public String topic;
-    public int stage; // 1..4
-    public int intervalDays; // 3, 7, 21, 45
+    public int stage;
+    public int intervalDays;
+    public String stageLabel;
     public String revDate;
     public int durationMinutes;
     public long createdAt;
