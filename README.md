@@ -82,8 +82,8 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
 
 ## Project Structure
 
-- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 6`, `v1.5`).
-- `src/com/antigem/rajexamtracker/`
+- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 7`, `v1.6`).
+- `src/com/mrmaniesh/studyecho/`
   - `MainActivity.java` — 4-tab UI (`Today`, `Revisions`, `Books`, `Report`) with Floating Pill Bottom Navigation, dialogs, and SAF JSON backup/restore.
   - `OnboardingActivity.java` — First-launch locked study method selector.
   - `SettingsActivity.java` — Material 3 Expressive Settings screen (Hero Summary Card, Theme Mode toggle, Dynamic Colors switch, and 4-column Accent Palette selector).

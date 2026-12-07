@@ -15,10 +15,10 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$BUILD_DIR/test-classes"
 
 echo "[1/7] Running pure-Java unit tests..."
-mapfile -t LOGIC_FILES < <(find "$PROJECT_DIR/src/com/antigem/rajexamtracker/logic" "$PROJECT_DIR/src/com/antigem/rajexamtracker/model" -name '*.java')
+mapfile -t LOGIC_FILES < <(find "$PROJECT_DIR/src/com/mrmaniesh/studyecho/logic" "$PROJECT_DIR/src/com/mrmaniesh/studyecho/model" -name '*.java')
 mapfile -t TEST_FILES < <(find "$PROJECT_DIR/test" -name '*.java')
 javac -encoding UTF-8 -source 1.8 -target 1.8 -d "$BUILD_DIR/test-classes" "${LOGIC_FILES[@]}" "${TEST_FILES[@]}"
-java -cp "$BUILD_DIR/test-classes" com.antigem.rajexamtracker.logic.LogicTest
+java -cp "$BUILD_DIR/test-classes" com.mrmaniesh.studyecho.logic.LogicTest
 
 echo "[2/7] Compiling resources with aapt2..."
 aapt2 compile --dir "$PROJECT_DIR/res" -o "$BUILD_DIR/res.zip"
@@ -73,7 +73,7 @@ if [ ! -f "$KEYSTORE" ]; then
         -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 
-OUT_APK="$PROJECT_DIR/studyecho-v1.5.apk"
+OUT_APK="$PROJECT_DIR/studyecho-v1.6.apk"
 apksigner sign \
     --ks "$KEYSTORE" \
     --ks-key-alias androiddebugkey \
