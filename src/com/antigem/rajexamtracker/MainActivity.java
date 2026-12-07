@@ -45,6 +45,7 @@ import com.antigem.rajexamtracker.model.RevisionTask;
 import com.antigem.rajexamtracker.model.SessionRevision;
 import com.antigem.rajexamtracker.model.StudySession;
 import com.antigem.rajexamtracker.ui.StudyBarChartView;
+import com.antigem.rajexamtracker.ui.ThemeManager;
 import com.antigem.rajexamtracker.ui.UiHelper;
 import com.antigem.rajexamtracker.widget.TodayWidgetProvider;
 
@@ -87,19 +88,27 @@ public class MainActivity extends Activity {
     };
 
     private TrackerRepository repo;
+    private ThemeManager.ThemePalette activePalette;
     private int currentTab = TAB_TODAY;
     private String selectedDateIso;
     private int revStatusFilter = REV_FILTER_DUE;
     private long revBookFilterId = -1L;
     private boolean showArchivedBooks = false;
 
+    private View mainRoot;
     private LinearLayout tabContentContainer;
+    private TextView tvAppTitle;
     private TextView tvAppSubtitle;
     private TextView tvStreakBadge;
+    private ImageView btnHeaderBackup;
+    private ImageView btnHeaderSettings;
     private TextView tvNavRevBadge;
     private LinearLayout fabLogStudy;
+    private ImageView ivFabIcon;
     private TextView tvFabLabel;
+    private LinearLayout bottomNavPill;
 
+    private final View[] navPills = new View[4];
     private final ImageView[] navIcons = new ImageView[4];
     private final TextView[] navLabels = new TextView[4];
 
@@ -147,12 +156,23 @@ public class MainActivity extends Activity {
     }
 
     private void bindViews() {
+        mainRoot = findViewById(R.id.main_root);
         tabContentContainer = findViewById(R.id.tab_content_container);
+        tvAppTitle = findViewById(R.id.tv_app_title);
         tvAppSubtitle = findViewById(R.id.tv_app_subtitle);
         tvStreakBadge = findViewById(R.id.tv_streak_badge);
+        btnHeaderBackup = findViewById(R.id.btn_header_backup);
+        btnHeaderSettings = findViewById(R.id.btn_header_settings);
         tvNavRevBadge = findViewById(R.id.tv_nav_rev_badge);
         fabLogStudy = findViewById(R.id.fab_log_study);
+        ivFabIcon = findViewById(R.id.iv_fab_icon);
         tvFabLabel = findViewById(R.id.tv_fab_label);
+        bottomNavPill = findViewById(R.id.bottom_nav_pill);
+
+        navPills[0] = findViewById(R.id.nav_pill_today);
+        navPills[1] = findViewById(R.id.nav_pill_revisions);
+        navPills[2] = findViewById(R.id.nav_pill_books);
+        navPills[3] = findViewById(R.id.nav_pill_stats);
 
         navIcons[0] = findViewById(R.id.iv_nav_today);
         navIcons[1] = findViewById(R.id.iv_nav_revisions);
@@ -200,10 +220,17 @@ public class MainActivity extends Activity {
             }
         });
 
-        findViewById(R.id.btn_header_backup).setOnClickListener(new View.OnClickListener() {
+        btnHeaderBackup.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showBackupRestoreDialog();
+            }
+        });
+
+        btnHeaderSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
     }
@@ -216,6 +243,35 @@ public class MainActivity extends Activity {
     }
 
     private void refreshUi() {
+        activePalette = ThemeManager.getPalette(this);
+        ThemeManager.applyActivityChrome(this, activePalette);
+
+        mainRoot.setBackgroundColor(activePalette.bgWindow);
+        tvAppTitle.setTextColor(activePalette.textPrimary);
+        tvAppSubtitle.setTextColor(activePalette.textMuted);
+
+        tvStreakBadge.setBackground(ThemeManager.roundRect(activePalette.accentRevisionSoft, UiHelper.dp(this, 100)));
+        tvStreakBadge.setTextColor(activePalette.accentRevision);
+
+        btnHeaderBackup.setBackground(ThemeManager.rippleRoundRect(
+                activePalette.bgSurface, activePalette.rippleColor, UiHelper.dp(this, 20)));
+        btnHeaderBackup.setColorFilter(activePalette.textSecondary);
+
+        btnHeaderSettings.setBackground(ThemeManager.rippleRoundRect(
+                activePalette.bgSurface, activePalette.rippleColor, UiHelper.dp(this, 20)));
+        btnHeaderSettings.setColorFilter(activePalette.textSecondary);
+
+        GradientDrawable navBg = ThemeManager.roundRect(activePalette.bgNav, UiHelper.dp(this, 34));
+        if (activePalette.dark) {
+            navBg.setStroke(UiHelper.dp(this, 1), ThemeManager.withAlpha(activePalette.textPrimary, 20));
+        }
+        bottomNavPill.setBackground(navBg);
+
+        fabLogStudy.setBackground(ThemeManager.rippleRoundRect(
+                activePalette.primary, activePalette.rippleColor, UiHelper.dp(this, 22)));
+        ivFabIcon.setColorFilter(activePalette.onPrimary);
+        tvFabLabel.setTextColor(activePalette.onPrimary);
+
         String todayIso = DateUtil.todayIso();
         StudyMethod.Preset activeMethod = StudyMethod.findById(AppPrefs.getDefaultMethodId(this));
         tvAppSubtitle.setText("Method: " + activeMethod.title);
@@ -226,7 +282,7 @@ public class MainActivity extends Activity {
         int dueCount = repo.getDueOrOverdueCount(todayIso);
         if (dueCount > 0) {
             GradientDrawable badgeBg = new GradientDrawable();
-            badgeBg.setColor(getColor(R.color.accent_danger));
+            badgeBg.setColor(activePalette.accentDanger);
             badgeBg.setCornerRadius(UiHelper.dp(this, 8));
             tvNavRevBadge.setBackground(badgeBg);
             tvNavRevBadge.setText(dueCount > 99 ? "99+" : String.valueOf(dueCount));
@@ -235,12 +291,19 @@ public class MainActivity extends Activity {
             tvNavRevBadge.setVisibility(View.GONE);
         }
 
-        int activeColor = getColor(R.color.accent_primary);
-        int inactiveColor = getColor(R.color.nav_inactive);
         for (int i = 0; i < 4; i++) {
-            int c = (i == currentTab) ? activeColor : inactiveColor;
-            navIcons[i].setColorFilter(c);
-            navLabels[i].setTextColor(c);
+            boolean selected = (i == currentTab);
+            if (selected) {
+                navPills[i].setBackground(ThemeManager.roundRect(activePalette.primaryContainer, UiHelper.dp(this, 16)));
+                navIcons[i].setColorFilter(activePalette.onPrimaryContainer);
+                navLabels[i].setTextColor(activePalette.textPrimary);
+                navLabels[i].setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            } else {
+                navPills[i].setBackground(null);
+                navIcons[i].setColorFilter(activePalette.navInactive);
+                navLabels[i].setTextColor(activePalette.navInactive);
+                navLabels[i].setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            }
         }
 
         if (currentTab == TAB_BOOKS) {
@@ -280,7 +343,7 @@ public class MainActivity extends Activity {
 
         ImageView btnPrev = new ImageView(this);
         btnPrev.setImageResource(R.drawable.ic_chevron_left);
-        btnPrev.setColorFilter(getColor(R.color.text_primary));
+        btnPrev.setColorFilter(activePalette.textPrimary);
         btnPrev.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 8), UiHelper.dp(this, 8), UiHelper.dp(this, 8));
         btnPrev.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -294,7 +357,7 @@ public class MainActivity extends Activity {
         tvDate.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         tvDate.setGravity(Gravity.CENTER);
         tvDate.setText(DateUtil.formatFriendlyDate(selectedDateIso, todayIso));
-        tvDate.setTextColor(getColor(R.color.text_primary));
+        tvDate.setTextColor(activePalette.textPrimary);
         tvDate.setTextSize(15f);
         tvDate.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvDate.setOnClickListener(new View.OnClickListener() {
@@ -312,7 +375,7 @@ public class MainActivity extends Activity {
 
         ImageView btnNext = new ImageView(this);
         btnNext.setImageResource(R.drawable.ic_chevron_right);
-        btnNext.setColorFilter(getColor(R.color.text_primary));
+        btnNext.setColorFilter(activePalette.textPrimary);
         btnNext.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 8), UiHelper.dp(this, 8), UiHelper.dp(this, 8));
         btnNext.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -341,12 +404,12 @@ public class MainActivity extends Activity {
         LinearLayout summaryCard = UiHelper.createCard(this);
         summaryCard.setOrientation(LinearLayout.HORIZONTAL);
         summaryCard.addView(createMetricColumn("Studied", FormatUtil.formatMinutes(totalStudyMin),
-                getColor(R.color.accent_primary), null));
+                activePalette.primary, null));
         summaryCard.addView(createMetricColumn("Revised", FormatUtil.formatMinutes(totalRevMin),
-                getColor(R.color.accent_revision), null));
+                activePalette.accentRevision, null));
         summaryCard.addView(createMetricColumn("Due Today",
                 dueCount == 0 ? "All clear" : dueCount + " due",
-                getColor(dueCount > 0 ? R.color.accent_danger : R.color.accent_success),
+                dueCount > 0 ? activePalette.accentDanger : activePalette.accentSuccess,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -417,8 +480,8 @@ public class MainActivity extends Activity {
 
         TextView countPill = UiHelper.createPill(this,
                 totalMustFollow == 0 ? "All Done ✓" : totalMustFollow + " pending",
-                getColor(totalMustFollow == 0 ? R.color.accent_success_soft : R.color.accent_danger_soft),
-                getColor(totalMustFollow == 0 ? R.color.accent_success : R.color.accent_danger));
+                totalMustFollow == 0 ? activePalette.accentSuccessSoft : activePalette.accentDangerSoft,
+                totalMustFollow == 0 ? activePalette.accentSuccess : activePalette.accentDanger);
         headerRow.addView(countPill);
         tabContentContainer.addView(headerRow);
 
@@ -426,7 +489,7 @@ public class MainActivity extends Activity {
             LinearLayout doneCard = UiHelper.createCard(this);
             TextView tvDone = new TextView(this);
             tvDone.setText("All revisions due today and daily book goals are complete ✓ (" + activeMethod.title + ")");
-            tvDone.setTextColor(getColor(R.color.accent_success));
+            tvDone.setTextColor(activePalette.accentSuccess);
             tvDone.setTextSize(13f);
             tvDone.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             doneCard.addView(tvDone);
@@ -442,7 +505,7 @@ public class MainActivity extends Activity {
             LinearLayout goalsCard = UiHelper.createCard(this);
             TextView gTitle = new TextView(this);
             gTitle.setText("Remaining Study Targets Today");
-            gTitle.setTextColor(getColor(R.color.text_primary));
+            gTitle.setTextColor(activePalette.textPrimary);
             gTitle.setTextSize(13.5f);
             gTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             gTitle.setPadding(0, 0, 0, UiHelper.dp(this, 6));
@@ -450,7 +513,7 @@ public class MainActivity extends Activity {
 
             for (int i = 0; i < pendingBooks.size(); i++) {
                 final BookDailySummary bs = pendingBooks.get(i);
-                int bookColor = UiHelper.parseColorSafe(bs.book.colorHex, getColor(R.color.accent_primary));
+                int bookColor = UiHelper.parseColorSafe(bs.book.colorHex, activePalette.primary);
                 int remaining = bs.book.dailyGoalMinutes - bs.studyMinutes;
 
                 LinearLayout row = new LinearLayout(this);
@@ -467,7 +530,7 @@ public class MainActivity extends Activity {
                 lp.leftMargin = UiHelper.dp(this, 8);
                 tvLabel.setLayoutParams(lp);
                 tvLabel.setText(bs.book.name + " • " + FormatUtil.formatMinutes(remaining) + " left");
-                tvLabel.setTextColor(getColor(R.color.text_secondary));
+                tvLabel.setTextColor(activePalette.textSecondary);
                 tvLabel.setTextSize(13f);
                 row.addView(tvLabel);
 
@@ -503,7 +566,7 @@ public class MainActivity extends Activity {
 
         TextView tvLbl = new TextView(this);
         tvLbl.setText(label);
-        tvLbl.setTextColor(getColor(R.color.text_muted));
+        tvLbl.setTextColor(activePalette.textMuted);
         tvLbl.setTextSize(11.5f);
         tvLbl.setPadding(0, UiHelper.dp(this, 2), 0, 0);
 
@@ -514,7 +577,7 @@ public class MainActivity extends Activity {
 
     private View createBookDailyCard(final BookDailySummary bs) {
         LinearLayout card = UiHelper.createCard(this);
-        int bookColor = UiHelper.parseColorSafe(bs.book.colorHex, getColor(R.color.accent_primary));
+        int bookColor = UiHelper.parseColorSafe(bs.book.colorHex, activePalette.primary);
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -531,7 +594,7 @@ public class MainActivity extends Activity {
 
         TextView tvName = new TextView(this);
         tvName.setText(bs.book.name);
-        tvName.setTextColor(getColor(R.color.text_primary));
+        tvName.setTextColor(activePalette.textPrimary);
         tvName.setTextSize(15f);
         tvName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
@@ -540,7 +603,7 @@ public class MainActivity extends Activity {
         String goalStr = FormatUtil.formatMinutes(bs.book.dailyGoalMinutes);
         String revStr = FormatUtil.formatMinutes(bs.revisionMinutes);
         tvMeta.setText("Study: " + studyStr + " / " + goalStr + "  •  Revised: " + revStr);
-        tvMeta.setTextColor(getColor(R.color.text_secondary));
+        tvMeta.setTextColor(activePalette.textSecondary);
         tvMeta.setTextSize(12f);
 
         titleCol.addView(tvName);
@@ -564,7 +627,7 @@ public class MainActivity extends Activity {
 
     private View createSessionCard(final StudySession s, String todayIso) {
         LinearLayout card = UiHelper.createCard(this);
-        int bookColor = UiHelper.parseColorSafe(s.bookColorHex, getColor(R.color.accent_primary));
+        int bookColor = UiHelper.parseColorSafe(s.bookColorHex, activePalette.primary);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -575,7 +638,7 @@ public class MainActivity extends Activity {
 
         StudyMethod.Preset mPreset = StudyMethod.findById(s.methodId);
         TextView methodPill = UiHelper.createPill(this, mPreset.id,
-                getColor(R.color.bg_surface_alt), getColor(R.color.text_secondary));
+                activePalette.bgSurfaceAlt, activePalette.textSecondary);
         LinearLayout.LayoutParams mpLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mpLp.leftMargin = UiHelper.dp(this, 6);
@@ -597,7 +660,7 @@ public class MainActivity extends Activity {
 
         TextView tvDur = new TextView(this);
         tvDur.setText(FormatUtil.formatMinutes(s.durationMinutes));
-        tvDur.setTextColor(getColor(R.color.accent_primary));
+        tvDur.setTextColor(activePalette.primary);
         tvDur.setTextSize(14f);
         tvDur.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         header.addView(tvDur);
@@ -606,7 +669,7 @@ public class MainActivity extends Activity {
 
         TextView tvTopic = new TextView(this);
         tvTopic.setText(s.topic);
-        tvTopic.setTextColor(getColor(R.color.text_primary));
+        tvTopic.setTextColor(activePalette.textPrimary);
         tvTopic.setTextSize(15f);
         tvTopic.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvTopic.setPadding(0, UiHelper.dp(this, 8), 0, 0);
@@ -615,7 +678,7 @@ public class MainActivity extends Activity {
         if (!TextUtils.isEmpty(s.notes)) {
             TextView tvNotes = new TextView(this);
             tvNotes.setText(s.notes);
-            tvNotes.setTextColor(getColor(R.color.text_secondary));
+            tvNotes.setTextColor(activePalette.textSecondary);
             tvNotes.setTextSize(12.5f);
             tvNotes.setPadding(0, UiHelper.dp(this, 3), 0, 0);
             card.addView(tvNotes);
@@ -656,14 +719,14 @@ public class MainActivity extends Activity {
     private TextView createConfidencePill(int confidence) {
         if (confidence == StudySession.CONFIDENCE_RED) {
             return UiHelper.createPill(this, "Weak",
-                    getColor(R.color.accent_danger_soft), getColor(R.color.accent_danger));
+                    activePalette.accentDangerSoft, activePalette.accentDanger);
         }
         if (confidence == StudySession.CONFIDENCE_AMBER) {
             return UiHelper.createPill(this, "Okay",
-                    getColor(R.color.accent_revision_soft), getColor(R.color.accent_revision));
+                    activePalette.accentRevisionSoft, activePalette.accentRevision);
         }
         return UiHelper.createPill(this, "Strong",
-                getColor(R.color.accent_success_soft), getColor(R.color.accent_success));
+                activePalette.accentSuccessSoft, activePalette.accentSuccess);
     }
 
     private View createCheckmarkPill(final StudySession s, final SessionRevision sr, String todayIso) {
@@ -677,20 +740,20 @@ public class MainActivity extends Activity {
             String d = sr.doneDate != null ? sr.doneDate : sr.dueDate;
             String timePart = sr.durationMinutes > 0 ? " (" + FormatUtil.formatMinutes(sr.durationMinutes) + ")" : "";
             label = "✓ " + stageName + " • " + DateUtil.formatShortDate(d) + timePart;
-            bgColor = getColor(R.color.accent_success_soft);
-            txtColor = getColor(R.color.accent_success);
+            bgColor = activePalette.accentSuccessSoft;
+            txtColor = activePalette.accentSuccess;
         } else if (status == RevisionScheduler.DueStatus.OVERDUE) {
             label = "☐ " + stageName + " • Overdue";
-            bgColor = getColor(R.color.accent_danger_soft);
-            txtColor = getColor(R.color.accent_danger);
+            bgColor = activePalette.accentDangerSoft;
+            txtColor = activePalette.accentDanger;
         } else if (status == RevisionScheduler.DueStatus.DUE_TODAY) {
             label = "☐ " + stageName + " • Today";
-            bgColor = getColor(R.color.accent_revision_soft);
-            txtColor = getColor(R.color.accent_revision);
+            bgColor = activePalette.accentRevisionSoft;
+            txtColor = activePalette.accentRevision;
         } else {
             label = "☐ " + stageName + " • " + DateUtil.formatShortDate(sr.dueDate);
-            bgColor = getColor(R.color.bg_surface_alt);
-            txtColor = getColor(R.color.text_secondary);
+            bgColor = activePalette.bgSurfaceAlt;
+            txtColor = activePalette.textSecondary;
         }
 
         TextView pill = UiHelper.createPill(this, label, bgColor, txtColor);
@@ -710,7 +773,7 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
 
-        int bookColor = UiHelper.parseColorSafe(log.bookColorHex, getColor(R.color.accent_revision));
+        int bookColor = UiHelper.parseColorSafe(log.bookColorHex, activePalette.accentRevision);
         View dot = UiHelper.createColorDot(this, bookColor, 9);
         card.addView(dot);
 
@@ -722,7 +785,7 @@ public class MainActivity extends Activity {
 
         TextView tvTitle = new TextView(this);
         tvTitle.setText(log.topic);
-        tvTitle.setTextColor(getColor(R.color.text_primary));
+        tvTitle.setTextColor(activePalette.textPrimary);
         tvTitle.setTextSize(14f);
         tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
@@ -731,7 +794,7 @@ public class MainActivity extends Activity {
                 ? log.stageLabel
                 : RevisionScheduler.getStageLabel(log.stage);
         tvSub.setText(log.bookName + "  •  " + stageText);
-        tvSub.setTextColor(getColor(R.color.text_secondary));
+        tvSub.setTextColor(activePalette.textSecondary);
         tvSub.setTextSize(12f);
 
         info.addView(tvTitle);
@@ -742,7 +805,7 @@ public class MainActivity extends Activity {
                 ? "✓ " + FormatUtil.formatMinutes(log.durationMinutes)
                 : "✓ Done";
         TextView badge = UiHelper.createPill(this, rightText,
-                getColor(R.color.accent_success_soft), getColor(R.color.accent_success));
+                activePalette.accentSuccessSoft, activePalette.accentSuccess);
         card.addView(badge);
         return card;
     }
@@ -873,7 +936,7 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
 
-        int bookColor = UiHelper.parseColorSafe(rt.session.bookColorHex, getColor(R.color.accent_primary));
+        int bookColor = UiHelper.parseColorSafe(rt.session.bookColorHex, activePalette.primary);
 
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
@@ -888,7 +951,7 @@ public class MainActivity extends Activity {
 
         String stageText = RevisionScheduler.getStageLabel(rt.revision);
         TextView stagePill = UiHelper.createPill(this, stageText,
-                getColor(R.color.bg_surface_alt), getColor(R.color.text_secondary));
+                activePalette.bgSurfaceAlt, activePalette.textSecondary);
         LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         spLp.leftMargin = UiHelper.dp(this, 6);
@@ -900,17 +963,17 @@ public class MainActivity extends Activity {
         int statusBg;
         int statusFg;
         if (rt.status == RevisionScheduler.DueStatus.OVERDUE) {
-            statusBg = getColor(R.color.accent_danger_soft);
-            statusFg = getColor(R.color.accent_danger);
+            statusBg = activePalette.accentDangerSoft;
+            statusFg = activePalette.accentDanger;
         } else if (rt.status == RevisionScheduler.DueStatus.DUE_TODAY) {
-            statusBg = getColor(R.color.accent_revision_soft);
-            statusFg = getColor(R.color.accent_revision);
+            statusBg = activePalette.accentRevisionSoft;
+            statusFg = activePalette.accentRevision;
         } else if (rt.status == RevisionScheduler.DueStatus.DONE) {
-            statusBg = getColor(R.color.accent_success_soft);
-            statusFg = getColor(R.color.accent_success);
+            statusBg = activePalette.accentSuccessSoft;
+            statusFg = activePalette.accentSuccess;
         } else {
-            statusBg = getColor(R.color.accent_primary_soft);
-            statusFg = getColor(R.color.accent_primary);
+            statusBg = activePalette.primaryContainer;
+            statusFg = activePalette.onPrimaryContainer;
         }
         TextView statusPill = UiHelper.createPill(this, dueText, statusBg, statusFg);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
@@ -923,7 +986,7 @@ public class MainActivity extends Activity {
 
         TextView tvTopic = new TextView(this);
         tvTopic.setText(rt.session.topic);
-        tvTopic.setTextColor(getColor(R.color.text_primary));
+        tvTopic.setTextColor(activePalette.textPrimary);
         tvTopic.setTextSize(15f);
         tvTopic.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvTopic.setPadding(0, UiHelper.dp(this, 7), 0, 0);
@@ -937,7 +1000,7 @@ public class MainActivity extends Activity {
             meta += "  |  Revised " + FormatUtil.formatMinutes(rt.revision.durationMinutes);
         }
         tvMeta.setText(meta);
-        tvMeta.setTextColor(getColor(R.color.text_muted));
+        tvMeta.setTextColor(activePalette.textMuted);
         tvMeta.setTextSize(11.5f);
         tvMeta.setPadding(0, UiHelper.dp(this, 2), 0, 0);
         left.addView(tvMeta);
@@ -947,7 +1010,7 @@ public class MainActivity extends Activity {
         final CheckBox cb = new CheckBox(this);
         cb.setChecked(rt.revision.done);
         cb.setButtonTintList(ColorStateList.valueOf(
-                getColor(rt.revision.done ? R.color.accent_success : R.color.accent_primary)));
+                rt.revision.done ? activePalette.accentSuccess : activePalette.primary));
         LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cbLp.leftMargin = UiHelper.dp(this, 8);
@@ -998,7 +1061,7 @@ public class MainActivity extends Activity {
             toggleArchived.setText(showArchivedBooks
                     ? "Hide Archived Books (" + archivedCount + ")"
                     : "Show Archived Books (" + archivedCount + ")");
-            toggleArchived.setTextColor(getColor(R.color.accent_primary));
+            toggleArchived.setTextColor(activePalette.primary);
             toggleArchived.setTextSize(13f);
             toggleArchived.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             toggleArchived.setPadding(0, UiHelper.dp(this, 10), 0, UiHelper.dp(this, 8));
@@ -1023,7 +1086,7 @@ public class MainActivity extends Activity {
 
     private View createBookManageCard(final BookDailySummary bs) {
         LinearLayout card = UiHelper.createCard(this);
-        int bookColor = UiHelper.parseColorSafe(bs.book.colorHex, getColor(R.color.accent_primary));
+        int bookColor = UiHelper.parseColorSafe(bs.book.colorHex, activePalette.primary);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -1039,13 +1102,13 @@ public class MainActivity extends Activity {
 
         TextView tvName = new TextView(this);
         tvName.setText(bs.book.name + (bs.book.archived ? " (Archived)" : ""));
-        tvName.setTextColor(getColor(R.color.text_primary));
+        tvName.setTextColor(activePalette.textPrimary);
         tvName.setTextSize(16f);
         tvName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
         TextView tvCat = new TextView(this);
         tvCat.setText(bs.book.category + "  •  Daily goal: " + FormatUtil.formatMinutes(bs.book.dailyGoalMinutes));
-        tvCat.setTextColor(getColor(R.color.text_secondary));
+        tvCat.setTextColor(activePalette.textSecondary);
         tvCat.setTextSize(12f);
 
         titleCol.addView(tvName);
@@ -1061,12 +1124,12 @@ public class MainActivity extends Activity {
         statsRow.setLayoutParams(srLp);
 
         statsRow.addView(createMetricColumn("All Study", FormatUtil.formatMinutes(bs.totalAllTimeStudyMinutes),
-                getColor(R.color.text_primary), null));
+                activePalette.textPrimary, null));
         statsRow.addView(createMetricColumn("All Revised", FormatUtil.formatMinutes(bs.totalAllTimeRevisionMinutes),
-                getColor(R.color.accent_revision), null));
+                activePalette.accentRevision, null));
         statsRow.addView(createMetricColumn("Completed",
                 bs.fullyRevisedSessionsCount + "/" + bs.totalSessionsCount,
-                getColor(R.color.accent_success), null));
+                activePalette.accentSuccess, null));
         card.addView(statsRow);
 
         LinearLayout actions = new LinearLayout(this);
@@ -1118,7 +1181,7 @@ public class MainActivity extends Activity {
         LinearLayout chartCard = UiHelper.createCard(this);
         TextView chartTitle = new TextView(this);
         chartTitle.setText("Last 7 Days — Study vs Revision");
-        chartTitle.setTextColor(getColor(R.color.text_primary));
+        chartTitle.setTextColor(activePalette.textPrimary);
         chartTitle.setTextSize(15f);
         chartTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         chartCard.addView(chartTitle);
@@ -1126,7 +1189,7 @@ public class MainActivity extends Activity {
         TextView chartSub = new TextView(this);
         chartSub.setText("Studied: " + FormatUtil.formatMinutes(stats.last7DaysStudyMinutes)
                 + "   •   Revised: " + FormatUtil.formatMinutes(stats.last7DaysRevisionMinutes));
-        chartSub.setTextColor(getColor(R.color.text_secondary));
+        chartSub.setTextColor(activePalette.textSecondary);
         chartSub.setTextSize(12.5f);
         chartSub.setPadding(0, UiHelper.dp(this, 3), 0, UiHelper.dp(this, 8));
         chartCard.addView(chartSub);
@@ -1139,16 +1202,16 @@ public class MainActivity extends Activity {
         legend.setOrientation(LinearLayout.HORIZONTAL);
         legend.setGravity(Gravity.CENTER);
         legend.setPadding(0, UiHelper.dp(this, 6), 0, 0);
-        legend.addView(UiHelper.createColorDot(this, getColor(R.color.accent_primary), 9));
+        legend.addView(UiHelper.createColorDot(this, activePalette.primary, 9));
         TextView legStudy = new TextView(this);
         legStudy.setText(" Study   ");
-        legStudy.setTextColor(getColor(R.color.text_secondary));
+        legStudy.setTextColor(activePalette.textSecondary);
         legStudy.setTextSize(11.5f);
         legend.addView(legStudy);
-        legend.addView(UiHelper.createColorDot(this, getColor(R.color.accent_revision), 9));
+        legend.addView(UiHelper.createColorDot(this, activePalette.accentRevision, 9));
         TextView legRev = new TextView(this);
         legRev.setText(" Revision");
-        legRev.setTextColor(getColor(R.color.text_secondary));
+        legRev.setTextColor(activePalette.textSecondary);
         legRev.setTextSize(11.5f);
         legend.addView(legRev);
         chartCard.addView(legend);
@@ -1158,7 +1221,7 @@ public class MainActivity extends Activity {
         LinearLayout overallCard = UiHelper.createCard(this);
         TextView ovTitle = new TextView(this);
         ovTitle.setText("Overall Study & Revision");
-        ovTitle.setTextColor(getColor(R.color.text_primary));
+        ovTitle.setTextColor(activePalette.textPrimary);
         ovTitle.setTextSize(15f);
         ovTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         ovTitle.setPadding(0, 0, 0, UiHelper.dp(this, 10));
@@ -1167,24 +1230,24 @@ public class MainActivity extends Activity {
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.addView(createMetricColumn("Total Study", FormatUtil.formatMinutes(stats.totalStudyMinutes),
-                getColor(R.color.accent_primary), null));
+                activePalette.primary, null));
         row1.addView(createMetricColumn("Total Revised", FormatUtil.formatMinutes(stats.totalRevisionMinutes),
-                getColor(R.color.accent_revision), null));
+                activePalette.accentRevision, null));
         row1.addView(createMetricColumn("Sessions", String.valueOf(stats.totalSessions),
-                getColor(R.color.text_primary), null));
+                activePalette.textPrimary, null));
         overallCard.addView(row1);
 
         int revPct = FormatUtil.clampPercentage(stats.completedCheckmarks, stats.totalCheckmarks);
         TextView tvCheckSummary = new TextView(this);
         tvCheckSummary.setText("Revision Checkmarks: " + stats.completedCheckmarks + " / "
                 + stats.totalCheckmarks + " (" + revPct + "%)");
-        tvCheckSummary.setTextColor(getColor(R.color.text_secondary));
+        tvCheckSummary.setTextColor(activePalette.textSecondary);
         tvCheckSummary.setTextSize(12.5f);
         tvCheckSummary.setPadding(0, UiHelper.dp(this, 12), 0, 0);
         overallCard.addView(tvCheckSummary);
         overallCard.addView(UiHelper.createProgressBar(this,
                 stats.completedCheckmarks, Math.max(1, stats.totalCheckmarks),
-                getColor(R.color.accent_success)));
+                activePalette.accentSuccess));
         tabContentContainer.addView(overallCard);
 
         List<BookDailySummary> summaries = repo.getBookSummaries(todayIso, false);
@@ -1196,7 +1259,7 @@ public class MainActivity extends Activity {
         tabContentContainer.addView(UiHelper.createSectionTitle(this, "Book-wise Total Effort"));
         for (BookDailySummary bs : summaries) {
             LinearLayout card = UiHelper.createCard(this);
-            int c = UiHelper.parseColorSafe(bs.book.colorHex, getColor(R.color.accent_primary));
+            int c = UiHelper.parseColorSafe(bs.book.colorHex, activePalette.primary);
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1204,14 +1267,14 @@ public class MainActivity extends Activity {
             TextView tvName = new TextView(this);
             tvName.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             tvName.setText(bs.book.name);
-            tvName.setTextColor(getColor(R.color.text_primary));
+            tvName.setTextColor(activePalette.textPrimary);
             tvName.setTextSize(14f);
             tvName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
             TextView tvTotals = new TextView(this);
             tvTotals.setText("Study " + FormatUtil.formatMinutes(bs.totalAllTimeStudyMinutes)
                     + " • Rev " + FormatUtil.formatMinutes(bs.totalAllTimeRevisionMinutes));
-            tvTotals.setTextColor(getColor(R.color.text_secondary));
+            tvTotals.setTextColor(activePalette.textSecondary);
             tvTotals.setTextSize(12f);
 
             row.addView(tvName);
@@ -1226,7 +1289,7 @@ public class MainActivity extends Activity {
         LinearLayout methodCard = UiHelper.createCard(this);
         TextView mTitle = new TextView(this);
         mTitle.setText("Active Method: " + activeMethod.title);
-        mTitle.setTextColor(getColor(R.color.text_primary));
+        mTitle.setTextColor(activePalette.textPrimary);
         mTitle.setTextSize(14.5f);
         mTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         methodCard.addView(mTitle);
@@ -1234,7 +1297,7 @@ public class MainActivity extends Activity {
         TextView mDesc = new TextView(this);
         mDesc.setText("Best used for: " + activeMethod.bestUsedFor
                 + "\n\nLocked from initial setup. Reinstall the app to choose a different study method.");
-        mDesc.setTextColor(getColor(R.color.text_secondary));
+        mDesc.setTextColor(activePalette.textSecondary);
         mDesc.setTextSize(12.5f);
         mDesc.setPadding(0, UiHelper.dp(this, 4), 0, 0);
         methodCard.addView(mDesc);
@@ -1243,7 +1306,7 @@ public class MainActivity extends Activity {
         if (examDate != null) {
             TextView mExam = new TextView(this);
             mExam.setText("Target Exam Date: " + DateUtil.formatShortDate(examDate));
-            mExam.setTextColor(getColor(R.color.accent_revision));
+            mExam.setTextColor(activePalette.accentRevision);
             mExam.setTextSize(12f);
             mExam.setPadding(0, UiHelper.dp(this, 4), 0, 0);
             methodCard.addView(mExam);
@@ -1272,7 +1335,7 @@ public class MainActivity extends Activity {
         LinearLayout backupCard = UiHelper.createCard(this);
         TextView bkDesc = new TextView(this);
         bkDesc.setText("Export all books, study sessions, and spaced-repetition history to a portable JSON file, or restore from an existing backup.");
-        bkDesc.setTextColor(getColor(R.color.text_secondary));
+        bkDesc.setTextColor(activePalette.textSecondary);
         bkDesc.setTextSize(12.5f);
         backupCard.addView(bkDesc);
 
@@ -1307,14 +1370,14 @@ public class MainActivity extends Activity {
         LinearLayout aboutCard = UiHelper.createCard(this);
         TextView aboutTitle = new TextView(this);
         aboutTitle.setText(getString(R.string.app_name) + " v" + getAppVersionName() + "  •  Open Source");
-        aboutTitle.setTextColor(getColor(R.color.text_primary));
+        aboutTitle.setTextColor(activePalette.textPrimary);
         aboutTitle.setTextSize(14.5f);
         aboutTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         aboutCard.addView(aboutTitle);
 
         TextView aboutCredit = new TextView(this);
         aboutCredit.setText(getString(R.string.author_credit));
-        aboutCredit.setTextColor(getColor(R.color.text_secondary));
+        aboutCredit.setTextColor(activePalette.textSecondary);
         aboutCredit.setTextSize(13f);
         aboutCredit.setPadding(0, UiHelper.dp(this, 4), 0, 0);
         aboutCard.addView(aboutCredit);
@@ -1324,7 +1387,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ghLp.topMargin = UiHelper.dp(this, 10);
         btnGithub.setLayoutParams(ghLp);
-        btnGithub.setTextColor(getColor(R.color.accent_primary));
+        btnGithub.setTextColor(activePalette.primary);
         btnGithub.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1345,15 +1408,15 @@ public class MainActivity extends Activity {
         container.setPadding(pad, pad, pad, pad);
 
         for (StudyMethod.Technique t : StudyMethod.getAllTechniques()) {
-            LinearLayout card = UiHelper.createCard(this);
+            LinearLayout card = UiHelper.createTonalCard(this, activePalette.bgSurfaceAlt, 20);
             TextView tvTitle = new TextView(this);
             tvTitle.setText(t.title);
-            tvTitle.setTextColor(getColor(R.color.text_primary));
+            tvTitle.setTextColor(activePalette.textPrimary);
             tvTitle.setTextSize(14.5f);
             tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
             TextView tvBest = UiHelper.createPill(this, t.bestUsedFor,
-                    getColor(R.color.accent_primary_soft), getColor(R.color.accent_primary));
+                    activePalette.primaryContainer, activePalette.onPrimaryContainer);
             LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             bLp.topMargin = UiHelper.dp(this, 6);
@@ -1361,7 +1424,7 @@ public class MainActivity extends Activity {
 
             TextView tvHow = new TextView(this);
             tvHow.setText(t.howTo);
-            tvHow.setTextColor(getColor(R.color.text_secondary));
+            tvHow.setTextColor(activePalette.textSecondary);
             tvHow.setTextSize(12.5f);
             tvHow.setPadding(0, UiHelper.dp(this, 6), 0, 0);
 
@@ -1372,11 +1435,12 @@ public class MainActivity extends Activity {
         }
         sv.addView(container);
 
-        new AlertDialog.Builder(this)
+        AlertDialog techDialog = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle("Famous Study Techniques")
                 .setView(sv)
                 .setPositiveButton("Close", null)
                 .show();
+        UiHelper.styleAlertDialog(this, techDialog);
     }
 
     private void showLogStudyDialog(final StudySession existing, long preselectBookId, String defaultDateIso) {
@@ -1388,6 +1452,7 @@ public class MainActivity extends Activity {
         }
 
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_log_study, null);
+        UiHelper.themeDialogHierarchy(this, dialogView);
         final Spinner spBook = dialogView.findViewById(R.id.sp_book);
         final EditText etTopic = dialogView.findViewById(R.id.et_topic);
         final HorizontalScrollView hsvRecentTopics = dialogView.findViewById(R.id.hsv_recent_topics);
@@ -1396,13 +1461,15 @@ public class MainActivity extends Activity {
         TextView btnDateToday = dialogView.findViewById(R.id.btn_date_today);
         TextView tvActiveMethod = dialogView.findViewById(R.id.tv_active_method);
         final TextView tvRevPreview = dialogView.findViewById(R.id.tv_rev_preview);
+        tvRevPreview.setTextColor(activePalette.accentRevision);
         LinearLayout llDurationPresets = dialogView.findViewById(R.id.ll_duration_presets);
         final EditText etHours = dialogView.findViewById(R.id.et_hours);
         final EditText etMinutes = dialogView.findViewById(R.id.et_minutes);
         final LinearLayout llConfidence = dialogView.findViewById(R.id.ll_confidence_chips);
         final EditText etNotes = dialogView.findViewById(R.id.et_notes);
 
-        ArrayAdapter<Book> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, books);
+        android.content.Context dlgCtx = new android.view.ContextThemeWrapper(this, ThemeManager.getDialogThemeRes(this));
+        ArrayAdapter<Book> adapter = new ArrayAdapter<>(dlgCtx, android.R.layout.simple_spinner_item, books);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spBook.setAdapter(adapter);
 
@@ -1551,7 +1618,7 @@ public class MainActivity extends Activity {
         };
         renderConfidenceChips.run();
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle(existing == null ? "Log Study Session (Day 1)" : "Edit Study Session")
                 .setView(dialogView)
                 .setPositiveButton(existing == null ? "Save Session" : "Update", null)
@@ -1570,6 +1637,7 @@ public class MainActivity extends Activity {
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
             @Override
             public void onShow(DialogInterface d) {
+                UiHelper.styleAlertDialog(MainActivity.this, dialog);
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -1612,6 +1680,7 @@ public class MainActivity extends Activity {
 
     private void handleRevisionToggle(final StudySession s, final SessionRevision sr) {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_log_revision, null);
+        UiHelper.themeDialogHierarchy(this, view);
         TextView tvBook = view.findViewById(R.id.tv_rev_dialog_book);
         TextView tvTopic = view.findViewById(R.id.tv_rev_dialog_topic);
         TextView tvMeta = view.findViewById(R.id.tv_rev_dialog_meta);
@@ -1621,7 +1690,7 @@ public class MainActivity extends Activity {
         TextView tvConfLabel = view.findViewById(R.id.tv_rev_confidence_label);
         final LinearLayout llRevConf = view.findViewById(R.id.ll_rev_confidence);
 
-        int bookColor = UiHelper.parseColorSafe(s.bookColorHex, getColor(R.color.accent_primary));
+        int bookColor = UiHelper.parseColorSafe(s.bookColorHex, activePalette.primary);
         String stageName = RevisionScheduler.getStageLabel(sr);
         String stageHeader = stageName + " — "
                 + RevisionScheduler.getStageDescription(s.methodId, sr.stage, sr.intervalDays);
@@ -1698,7 +1767,7 @@ public class MainActivity extends Activity {
         };
         renderRevConf.run();
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle(sr.done ? "Revision Completed ✓" : "Complete " + stageName)
                 .setView(view)
                 .setPositiveButton(sr.done ? "Update" : "Mark Done ✓", new DialogInterface.OnClickListener() {
@@ -1720,7 +1789,8 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        b.show();
+        AlertDialog dlg = b.show();
+        UiHelper.styleAlertDialog(this, dlg);
     }
 
     private void showSessionActionDialog(final StudySession s) {
@@ -1732,7 +1802,7 @@ public class MainActivity extends Activity {
         }
         options.add("Delete Session");
 
-        new AlertDialog.Builder(this)
+        AlertDialog actDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle(s.topic)
                 .setItems(options.toArray(new String[0]), new DialogInterface.OnClickListener() {
                     @Override
@@ -1750,10 +1820,11 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+        UiHelper.styleAlertDialog(this, actDlg);
     }
 
     private void confirmDeleteSession(final StudySession s) {
-        new AlertDialog.Builder(this)
+        AlertDialog delDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle("Delete Session?")
                 .setMessage("Delete \"" + s.topic + "\" and its revision checkpoints?")
                 .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
@@ -1765,17 +1836,20 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+        UiHelper.styleAlertDialog(this, delDlg);
     }
 
     private void showBookEditorDialog(final Book existing) {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_book_editor, null);
+        UiHelper.themeDialogHierarchy(this, view);
         final EditText etName = view.findViewById(R.id.et_book_name);
         final Spinner spCategory = view.findViewById(R.id.sp_category);
         final EditText etGoal = view.findViewById(R.id.et_daily_goal);
         final LinearLayout llSwatches = view.findViewById(R.id.ll_color_swatches);
 
         List<String> cats = Arrays.asList(BOOK_CATEGORIES);
-        ArrayAdapter<String> catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, cats);
+        android.content.Context dlgCtx = new android.view.ContextThemeWrapper(this, ThemeManager.getDialogThemeRes(this));
+        ArrayAdapter<String> catAdapter = new ArrayAdapter<>(dlgCtx, android.R.layout.simple_spinner_item, cats);
         catAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spCategory.setAdapter(catAdapter);
 
@@ -1805,7 +1879,7 @@ public class MainActivity extends Activity {
                     gd.setShape(GradientDrawable.OVAL);
                     gd.setColor(Color.parseColor(hex));
                     if (hex.equalsIgnoreCase(selectedColor[0])) {
-                        gd.setStroke(UiHelper.dp(MainActivity.this, 3), getColor(R.color.text_primary));
+                        gd.setStroke(UiHelper.dp(MainActivity.this, 3), activePalette.textPrimary);
                     }
                     swatch.setBackground(gd);
                     final Runnable self = this;
@@ -1822,7 +1896,7 @@ public class MainActivity extends Activity {
         };
         renderSwatches.run();
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle(existing == null ? "Add New Book" : "Edit Book")
                 .setView(view)
                 .setPositiveButton(existing == null ? "Add Book" : "Save", null)
@@ -1843,6 +1917,7 @@ public class MainActivity extends Activity {
         dialog.setOnShowListener(new DialogInterface.OnShowListener() {
             @Override
             public void onShow(DialogInterface d) {
+                UiHelper.styleAlertDialog(MainActivity.this, dialog);
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -1884,10 +1959,10 @@ public class MainActivity extends Activity {
             container.addView(createEmptyCard("No sessions logged for " + book.name + " yet."));
         } else {
             for (final StudySession s : sessions) {
-                LinearLayout row = UiHelper.createCard(this);
+                LinearLayout row = UiHelper.createTonalCard(this, activePalette.bgSurfaceAlt, 20);
                 TextView tvTop = new TextView(this);
                 tvTop.setText(s.topic + "  •  " + FormatUtil.formatMinutes(s.durationMinutes));
-                tvTop.setTextColor(getColor(R.color.text_primary));
+                tvTop.setTextColor(activePalette.textPrimary);
                 tvTop.setTextSize(14f);
                 tvTop.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
@@ -1902,7 +1977,7 @@ public class MainActivity extends Activity {
                 }
                 TextView tvSub = new TextView(this);
                 tvSub.setText(sb.toString());
-                tvSub.setTextColor(getColor(R.color.text_secondary));
+                tvSub.setTextColor(activePalette.textSecondary);
                 tvSub.setTextSize(12f);
                 tvSub.setPadding(0, UiHelper.dp(this, 4), 0, 0);
 
@@ -1922,7 +1997,7 @@ public class MainActivity extends Activity {
         }
         sv.addView(container);
 
-        holder[0] = new AlertDialog.Builder(this)
+        holder[0] = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle(book.name + " — All Sessions")
                 .setView(sv)
                 .setPositiveButton("Close", null)
@@ -1933,6 +2008,7 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+        UiHelper.styleAlertDialog(this, holder[0]);
     }
 
     private interface DateCallback {
@@ -1941,12 +2017,14 @@ public class MainActivity extends Activity {
 
     private void pickDate(String initialIso, final DateCallback callback) {
         int[] ymd = DateUtil.parseIso(initialIso);
-        DatePickerDialog picker = new DatePickerDialog(this, new DatePickerDialog.OnDateSetListener() {
-            @Override
-            public void onDateSet(DatePicker view, int year, int month, int dayOfMonth) {
-                callback.onPicked(DateUtil.formatIso(year, month + 1, dayOfMonth));
-            }
-        }, ymd[0], ymd[1] - 1, ymd[2]);
+        DatePickerDialog picker = new DatePickerDialog(this,
+                ThemeManager.getDialogThemeRes(this),
+                new DatePickerDialog.OnDateSetListener() {
+                    @Override
+                    public void onDateSet(DatePicker view, int year, int month, int dayOfMonth) {
+                        callback.onPicked(DateUtil.formatIso(year, month + 1, dayOfMonth));
+                    }
+                }, ymd[0], ymd[1] - 1, ymd[2]);
         picker.show();
     }
 
@@ -1954,7 +2032,7 @@ public class MainActivity extends Activity {
         LinearLayout card = UiHelper.createCard(this);
         TextView tv = new TextView(this);
         tv.setText(message);
-        tv.setTextColor(getColor(R.color.text_muted));
+        tv.setTextColor(activePalette.textMuted);
         tv.setTextSize(13.5f);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(UiHelper.dp(this, 8), UiHelper.dp(this, 10), UiHelper.dp(this, 8), UiHelper.dp(this, 10));
@@ -1972,7 +2050,7 @@ public class MainActivity extends Activity {
                 + current.sessionRevisions.size() + " revision checkpoints.\n\n"
                 + "Export saves a portable .json file. Restore validates the .json file and replaces current data.";
 
-        new AlertDialog.Builder(this)
+        AlertDialog bkDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle("JSON Backup & Restore")
                 .setMessage(summary)
                 .setPositiveButton("Export JSON", new DialogInterface.OnClickListener() {
@@ -1989,6 +2067,7 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Close", null)
                 .show();
+        UiHelper.styleAlertDialog(this, bkDlg);
     }
 
     private void startExportBackup() {
@@ -2064,7 +2143,7 @@ public class MainActivity extends Activity {
                     + "• Revision Checkpoints: " + payload.sessionRevisions.size() + "\n\n"
                     + "Restoring will replace all current data in the app. Continue?";
 
-            new AlertDialog.Builder(this)
+            AlertDialog resDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                     .setTitle("Confirm JSON Restore")
                     .setMessage(msg)
                     .setPositiveButton("Restore", new DialogInterface.OnClickListener() {
@@ -2086,6 +2165,7 @@ public class MainActivity extends Activity {
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
+            UiHelper.styleAlertDialog(this, resDlg);
         } catch (Exception ex) {
             showErrorDialog("Invalid Backup File",
                     ex.getMessage() != null ? ex.getMessage() : "Could not read JSON backup");
@@ -2113,11 +2193,12 @@ public class MainActivity extends Activity {
     }
 
     private void showErrorDialog(String title, String message) {
-        new AlertDialog.Builder(this)
+        AlertDialog errDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton("OK", null)
                 .show();
+        UiHelper.styleAlertDialog(this, errDlg);
     }
 
     private View createFooterCredit() {
@@ -2129,13 +2210,13 @@ public class MainActivity extends Activity {
         TextView tvCredit = new TextView(this);
         tvCredit.setText(getString(R.string.app_name) + " v" + getAppVersionName()
                 + "  •  " + getString(R.string.author_credit));
-        tvCredit.setTextColor(getColor(R.color.text_muted));
+        tvCredit.setTextColor(activePalette.textMuted);
         tvCredit.setTextSize(11.5f);
         tvCredit.setGravity(Gravity.CENTER);
 
         TextView tvLink = new TextView(this);
         tvLink.setText("github.com/MrManiesh");
-        tvLink.setTextColor(getColor(R.color.accent_primary));
+        tvLink.setTextColor(activePalette.primary);
         tvLink.setTextSize(11.5f);
         tvLink.setGravity(Gravity.CENTER);
         tvLink.setPadding(0, UiHelper.dp(this, 2), 0, 0);
@@ -2164,7 +2245,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.4";
+            return "1.5";
         }
     }
 }

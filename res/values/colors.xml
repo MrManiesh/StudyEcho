@@ -1,28 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_window">#F5F7FA</color>
-    <color name="bg_surface">#FFFFFF</color>
-    <color name="bg_surface_alt">#EEF2F7</color>
+    <color name="bg_window">#F4F7F4</color>
+    <color name="bg_surface">#EBF0EC</color>
+    <color name="bg_surface_alt">#DFEAE1</color>
     <color name="bg_nav">#FFFFFF</color>
-    <color name="border_subtle">#DCE3EC</color>
+    <color name="border_subtle">#D5E0D7</color>
 
-    <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#475569</color>
-    <color name="text_muted">#64748B</color>
+    <color name="text_primary">#161D18</color>
+    <color name="text_secondary">#414C44</color>
+    <color name="text_muted">#6A766D</color>
 
-    <color name="accent_primary">#1D4ED8</color>
-    <color name="accent_primary_soft">#DBEAFE</color>
+    <color name="accent_primary">#2D5A3C</color>
+    <color name="accent_primary_soft">#A8E6B8</color>
     <color name="accent_primary_text">#FFFFFF</color>
 
-    <color name="accent_revision">#D97706</color>
-    <color name="accent_revision_soft">#FEF3C7</color>
+    <color name="accent_revision">#B45309</color>
+    <color name="accent_revision_soft">#FDE6C4</color>
 
-    <color name="accent_success">#059669</color>
-    <color name="accent_success_soft">#D1FAE5</color>
+    <color name="accent_success">#1B6D3D</color>
+    <color name="accent_success_soft">#C6F0D2</color>
 
-    <color name="accent_danger">#DC2626</color>
-    <color name="accent_danger_soft">#FEE2E2</color>
+    <color name="accent_danger">#BA1A1A</color>
+    <color name="accent_danger_soft">#FFDAD6</color>
 
-    <color name="nav_inactive">#64748B</color>
-    <color name="ripple_color">#221D4ED8</color>
+    <color name="nav_inactive">#5D6960</color>
+    <color name="ripple_color">#242D5A3C</color>
 </resources>

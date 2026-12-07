@@ -13,26 +13,40 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
       <img src="docs/screenshots/01-onboarding.jpg" width="230" alt="StudyEcho First-Launch Method Setup" />
     </td>
     <td align="center">
-      <strong>Today Dashboard</strong><br />
-      <img src="docs/screenshots/02-today-dashboard.jpg" width="230" alt="StudyEcho Today Dashboard" />
+      <strong>Today Dashboard (Dark)</strong><br />
+      <img src="docs/screenshots/02-today-dark.jpg" width="230" alt="StudyEcho Today Dashboard Dark Mode" />
     </td>
     <td align="center">
-      <strong>Log Study Session</strong><br />
-      <img src="docs/screenshots/03-log-study.jpg" width="230" alt="StudyEcho Log Study Session Dialog" />
+      <strong>Today Dashboard (Light)</strong><br />
+      <img src="docs/screenshots/03-today-light.jpg" width="230" alt="StudyEcho Today Dashboard Light Mode" />
     </td>
   </tr>
   <tr>
     <td align="center">
+      <strong>Log Study Session</strong><br />
+      <img src="docs/screenshots/04-log-study.jpg" width="230" alt="StudyEcho Log Study Session Dialog" />
+    </td>
+    <td align="center">
       <strong>Revisions Queue</strong><br />
-      <img src="docs/screenshots/04-revisions-queue.jpg" width="230" alt="StudyEcho Revisions Queue" />
+      <img src="docs/screenshots/05-revisions-queue.jpg" width="230" alt="StudyEcho Revisions Queue" />
     </td>
     <td align="center">
       <strong>Books Manager</strong><br />
-      <img src="docs/screenshots/05-books-manager.jpg" width="230" alt="StudyEcho Books Manager" />
+      <img src="docs/screenshots/06-books-manager.jpg" width="230" alt="StudyEcho Books Manager" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Report &amp; Analytics</strong><br />
+      <img src="docs/screenshots/07-report-analytics.jpg" width="230" alt="StudyEcho Report and Analytics" />
     </td>
     <td align="center">
-      <strong>Report, Backup &amp; About</strong><br />
-      <img src="docs/screenshots/06-report-analytics.jpg" width="230" alt="StudyEcho Report and Analytics" />
+      <strong>JSON Backup &amp; Restore</strong><br />
+      <img src="docs/screenshots/08-backup-restore.jpg" width="230" alt="StudyEcho JSON Backup and Restore" />
+    </td>
+    <td align="center">
+      <strong>Expressive Settings</strong><br />
+      <img src="docs/screenshots/09-settings-expressive.jpg" width="230" alt="StudyEcho Material 3 Expressive Settings" />
     </td>
   </tr>
 </table>
@@ -61,19 +75,22 @@ Built in **pure Java** using standard Android Framework APIs (`Activity`, `andro
   - Custom Canvas paired bar chart comparing daily study vs. revision time, overall checkmark completion rate, and active study streak.
 - **JSON Backup & Restore**:
   - Export and restore all books, study sessions, and `1-3-7-21-45` revision checkpoints using Android's Storage Access Framework (`studyecho_backup_YYYY-MM-DD.json`) with zero storage permissions required. Also supports importing legacy v1 backups.
-- **Adaptive Light & Dark Theme**:
+- **Material 3 Expressive Design & Theme Customization**:
+  - Soft tinted surfaces (`#F4F7F4` background with `#EBF0EC` borderless `24dp`–`28dp` cards in Light Forest mode), matching dark mode surfaces, and a **Floating Pill Bottom Navigation Bar** with rounded active tab indicators and clean outline icons.
+  - Dedicated **Settings** screen with **System / Light / Dark** theme mode segmented toggle, Android 12+ **Dynamic Colors** toggle, and 4 switchable Expressive accent palettes (**Forest Emerald**, **Indigo Violet**, **Ocean Teal**, **Warm Terracotta**).
   - Supports Android 7.0+ (`minSdk 24`, `targetSdk 34`) with adaptive vector launcher icons.
 
 ## Project Structure
 
-- `AndroidManifest.xml` — App manifest, launcher activity, onboarding activity, and home-screen widget receiver (`versionCode 5`, `v1.4`).
+- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 6`, `v1.5`).
 - `src/com/antigem/rajexamtracker/`
-  - `MainActivity.java` — Single-activity 4-tab UI (`Today`, `Revisions`, `Books`, `Report`), dialogs, and SAF JSON backup/restore.
+  - `MainActivity.java` — 4-tab UI (`Today`, `Revisions`, `Books`, `Report`) with Floating Pill Bottom Navigation, dialogs, and SAF JSON backup/restore.
   - `OnboardingActivity.java` — First-launch locked study method selector.
+  - `SettingsActivity.java` — Material 3 Expressive Settings screen (Hero Summary Card, Theme Mode toggle, Dynamic Colors switch, and 4-column Accent Palette selector).
   - `data/` — `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + v1->v2->v3 migrations), and `TrackerRepository.java`.
   - `logic/` — Pure-Java `StudyMethod.java`, `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
   - `model/` — `Book`, `StudySession`, `SessionRevision`, `RevisionTask`, `RevisionLog`, `BookDailySummary`, `DayTotal`, `OverallStats`.
-  - `ui/` — `StudyBarChartView.java` and `UiHelper.java`.
+  - `ui/` — `ThemeManager.java`, `StudyBarChartView.java`, and `UiHelper.java`.
   - `widget/` — `TodayWidgetProvider.java`.
 - `res/` — Adaptive Light/Dark colors & themes, vector icons, layouts, and widget XML.
 - `test/` — Pure-Java unit tests (`LogicTest.java`).

@@ -1,18 +1,21 @@
 package com.antigem.rajexamtracker.ui;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 
-import com.antigem.rajexamtracker.R;
-
 /**
- * Shared programmatic UI building helpers for cards, chips, pills, and progress bars.
+ * Shared programmatic UI building helpers for Material 3 Expressive borderless cards, chips, pills, and progress bars.
  */
 public final class UiHelper {
 
@@ -44,30 +47,47 @@ public final class UiHelper {
     }
 
     public static LinearLayout createCard(Context ctx) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_card);
-        int p = dp(ctx, 14);
-        card.setPadding(p, p, p, p);
+        card.setBackground(ThemeManager.roundRect(p.bgSurface, dp(ctx, 24)));
+        int pad = dp(ctx, 16);
+        card.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(ctx, 10);
+        lp.bottomMargin = dp(ctx, 12);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    public static LinearLayout createTonalCard(Context ctx, int bgColor, int radiusDp) {
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(ThemeManager.roundRect(bgColor, dp(ctx, radiusDp)));
+        int pad = dp(ctx, 18);
+        card.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(ctx, 14);
         card.setLayoutParams(lp);
         return card;
     }
 
     public static TextView createSectionTitle(Context ctx, String title) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
         TextView tv = new TextView(ctx);
         tv.setText(title);
-        tv.setTextColor(ctx.getColor(R.color.text_secondary));
-        tv.setTextSize(13f);
-        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setTextColor(p.textSecondary);
+        tv.setTextSize(13.5f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(ctx, 8);
+        lp.topMargin = dp(ctx, 10);
         lp.bottomMargin = dp(ctx, 8);
+        lp.leftMargin = dp(ctx, 4);
         tv.setLayoutParams(lp);
         return tv;
     }
@@ -79,23 +99,23 @@ public final class UiHelper {
         pill.setTextSize(11f);
         pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         pill.setGravity(Gravity.CENTER);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(bgColor);
-        gd.setCornerRadius(dp(ctx, 12));
-        pill.setBackground(gd);
-        pill.setPadding(dp(ctx, 9), dp(ctx, 4), dp(ctx, 9), dp(ctx, 4));
+        pill.setBackground(ThemeManager.roundRect(bgColor, dp(ctx, 100)));
+        pill.setPadding(dp(ctx, 10), dp(ctx, 4), dp(ctx, 10), dp(ctx, 4));
         return pill;
     }
 
     public static TextView createChip(Context ctx, String label, boolean active) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
         TextView chip = new TextView(ctx);
         chip.setText(label);
-        chip.setTextSize(12f);
+        chip.setTextSize(12.5f);
         chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         chip.setGravity(Gravity.CENTER);
-        chip.setBackgroundResource(active ? R.drawable.bg_chip_active : R.drawable.bg_chip);
-        chip.setTextColor(ctx.getColor(active ? R.color.accent_primary_text : R.color.text_secondary));
-        chip.setPadding(dp(ctx, 12), dp(ctx, 7), dp(ctx, 12), dp(ctx, 7));
+        int bg = active ? p.primary : p.bgSurfaceAlt;
+        int fg = active ? p.onPrimary : p.textSecondary;
+        chip.setBackground(ThemeManager.rippleRoundRect(bg, p.rippleColor, dp(ctx, 20)));
+        chip.setTextColor(fg);
+        chip.setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -117,24 +137,19 @@ public final class UiHelper {
     }
 
     public static View createProgressBar(Context ctx, int progressMinutes, int goalMinutes, int fillColor) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
         LinearLayout track = new LinearLayout(ctx);
         track.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable trackBg = new GradientDrawable();
-        trackBg.setColor(ctx.getColor(R.color.bg_surface_alt));
-        trackBg.setCornerRadius(dp(ctx, 4));
-        track.setBackground(trackBg);
+        track.setBackground(ThemeManager.roundRect(p.bgSurfaceAlt, dp(ctx, 6)));
         LinearLayout.LayoutParams trackLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 7));
-        trackLp.topMargin = dp(ctx, 8);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 8));
+        trackLp.topMargin = dp(ctx, 10);
         track.setLayoutParams(trackLp);
 
         float ratio = goalMinutes <= 0 ? 0f : Math.min(1f, progressMinutes / (float) goalMinutes);
         if (ratio > 0f) {
             View fill = new View(ctx);
-            GradientDrawable fillBg = new GradientDrawable();
-            fillBg.setColor(fillColor);
-            fillBg.setCornerRadius(dp(ctx, 4));
-            fill.setBackground(fillBg);
+            fill.setBackground(ThemeManager.roundRect(fillColor, dp(ctx, 6)));
             LinearLayout.LayoutParams fillLp = new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.MATCH_PARENT, ratio);
             fill.setLayoutParams(fillLp);
@@ -152,5 +167,62 @@ public final class UiHelper {
 
     public static int softColor(int baseColor) {
         return Color.argb(38, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
+    }
+
+    /**
+     * Applies dynamic ThemePalette colors to inflated dialog views (inputs, spinners, labels).
+     */
+    public static void themeDialogHierarchy(Context ctx, View root) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
+        themeViewRecursive(ctx, root, p);
+    }
+
+    private static void themeViewRecursive(Context ctx, View v, ThemeManager.ThemePalette p) {
+        if (v instanceof EditText) {
+            EditText et = (EditText) v;
+            et.setTextColor(p.textPrimary);
+            et.setHintTextColor(p.textMuted);
+            et.setBackground(ThemeManager.roundRect(p.bgSurfaceAlt, dp(ctx, 16)));
+        } else if (v instanceof Spinner) {
+            v.setBackground(ThemeManager.roundRect(p.bgSurfaceAlt, dp(ctx, 16)));
+        } else if (v instanceof TextView) {
+            TextView tv = (TextView) v;
+            if (tv.getBackground() != null) {
+                tv.setBackground(ThemeManager.roundRect(p.bgSurfaceAlt, dp(ctx, 16)));
+                tv.setTextColor(p.textPrimary);
+            } else {
+                float scaledSp = tv.getTextSize() / ctx.getResources().getDisplayMetrics().scaledDensity;
+                tv.setTextColor(scaledSp >= 14f ? p.textPrimary : p.textSecondary);
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                themeViewRecursive(ctx, vg.getChildAt(i), p);
+            }
+        }
+    }
+
+    /**
+     * Restyles AlertDialog window background and action buttons to match Expressive palette.
+     */
+    public static void styleAlertDialog(Context ctx, AlertDialog dialog) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(ThemeManager.roundRect(p.bgSurface, dp(ctx, 28)));
+        }
+        int[] btnIds = {
+            AlertDialog.BUTTON_POSITIVE,
+            AlertDialog.BUTTON_NEGATIVE,
+            AlertDialog.BUTTON_NEUTRAL
+        };
+        for (int id : btnIds) {
+            Button btn = dialog.getButton(id);
+            if (btn != null) {
+                btn.setTextColor(id == AlertDialog.BUTTON_POSITIVE ? p.primary : p.textSecondary);
+                btn.setAllCaps(false);
+                btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            }
+        }
     }
 }

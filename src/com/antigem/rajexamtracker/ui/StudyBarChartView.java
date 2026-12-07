@@ -6,7 +6,6 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
 
-import com.antigem.rajexamtracker.R;
 import com.antigem.rajexamtracker.logic.DateUtil;
 import com.antigem.rajexamtracker.logic.FormatUtil;
 import com.antigem.rajexamtracker.model.DayTotal;
@@ -32,19 +31,22 @@ public class StudyBarChartView extends View {
     public StudyBarChartView(Context context) {
         super(context);
         this.density = context.getResources().getDisplayMetrics().density;
+        applyPalette(ThemeManager.getPalette(context));
 
-        studyPaint.setColor(context.getColor(R.color.accent_primary));
-        revPaint.setColor(context.getColor(R.color.accent_revision));
-        gridPaint.setColor(context.getColor(R.color.border_subtle));
         gridPaint.setStrokeWidth(1f * density);
-
-        labelPaint.setColor(context.getColor(R.color.text_muted));
         labelPaint.setTextSize(11f * density);
         labelPaint.setTextAlign(Paint.Align.CENTER);
-
-        valuePaint.setColor(context.getColor(R.color.text_secondary));
         valuePaint.setTextSize(9.5f * density);
         valuePaint.setTextAlign(Paint.Align.CENTER);
+    }
+
+    public void applyPalette(ThemeManager.ThemePalette p) {
+        studyPaint.setColor(p.primary);
+        revPaint.setColor(p.accentRevision);
+        gridPaint.setColor(p.borderSubtle);
+        labelPaint.setColor(p.textMuted);
+        valuePaint.setColor(p.textSecondary);
+        invalidate();
     }
 
     public void setData(List<DayTotal> dayTotals) {
