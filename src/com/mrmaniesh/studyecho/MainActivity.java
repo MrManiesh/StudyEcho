@@ -30,8 +30,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.mrmaniesh.studyecho.data.AppPrefs;
+import com.mrmaniesh.studyecho.data.BackupManager;
 import com.mrmaniesh.studyecho.data.TrackerRepository;
-import com.mrmaniesh.studyecho.logic.BackupJsonCodec;
 import com.mrmaniesh.studyecho.logic.DateUtil;
 import com.mrmaniesh.studyecho.logic.FormatUtil;
 import com.mrmaniesh.studyecho.logic.RevisionScheduler;
@@ -49,11 +49,6 @@ import com.mrmaniesh.studyecho.ui.ThemeManager;
 import com.mrmaniesh.studyecho.ui.UiHelper;
 import com.mrmaniesh.studyecho.widget.TodayWidgetProvider;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -72,10 +67,6 @@ public class MainActivity extends Activity {
     private static final int REV_FILTER_UPCOMING = 1;
     private static final int REV_FILTER_PENDING = 2;
     private static final int REV_FILTER_DONE = 3;
-
-    private static final int REQ_EXPORT_JSON = 1001;
-    private static final int REQ_RESTORE_JSON = 1002;
-    private static final int MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 
     private static final String STATE_TAB = "state_tab";
     private static final String STATE_DATE = "state_date";
@@ -1333,8 +1324,12 @@ public class MainActivity extends Activity {
         // Backup & Restore Card
         tabContentContainer.addView(UiHelper.createSectionTitle(this, "Data Backup & Restore"));
         LinearLayout backupCard = UiHelper.createCard(this);
+        String lastBackup = AppPrefs.getLastBackupAt(this);
+        String lastBackupStr = lastBackup != null
+                ? "Last backup: " + DateUtil.formatShortDate(lastBackup)
+                : "Last backup: Never";
         TextView bkDesc = new TextView(this);
-        bkDesc.setText("Export all books, study sessions, and spaced-repetition history to a portable JSON file, or restore from an existing backup.");
+        bkDesc.setText("Export books, study sessions, revision history, exam date, and theme settings to JSON, or Replace / Merge from an existing backup.\n" + lastBackupStr);
         bkDesc.setTextColor(activePalette.textSecondary);
         bkDesc.setTextSize(12.5f);
         backupCard.addView(bkDesc);
@@ -1350,18 +1345,28 @@ public class MainActivity extends Activity {
         btnExport.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startExportBackup();
+                BackupManager.startExportBackup(MainActivity.this);
             }
         });
         TextView btnRestore = UiHelper.createChip(this, "Restore JSON", false);
         btnRestore.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startRestoreBackup();
+                BackupManager.startRestoreBackup(MainActivity.this);
+            }
+        });
+        TextView btnOptions = UiHelper.createChip(this, "Options", false);
+        btnOptions.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showBackupRestoreDialog();
             }
         });
         bkBtns.addView(btnExport);
         bkBtns.addView(btnRestore);
+        if (BackupManager.hasPreRestoreSnapshot(this)) {
+            bkBtns.addView(btnOptions);
+        }
         backupCard.addView(bkBtns);
         tabContentContainer.addView(backupCard);
 
@@ -2043,162 +2048,27 @@ public class MainActivity extends Activity {
     // ==================== JSON BACKUP & RESTORE ====================
 
     private void showBackupRestoreDialog() {
-        BackupJsonCodec.BackupPayload current = repo.exportBackupPayload(
-                DateUtil.todayIso(), AppPrefs.getDefaultMethodId(this), AppPrefs.getExamDate(this));
-        String summary = "Current data: " + current.books.size() + " books, "
-                + current.sessions.size() + " study sessions, "
-                + current.sessionRevisions.size() + " revision checkpoints.\n\n"
-                + "Export saves a portable .json file. Restore validates the .json file and replaces current data.";
-
-        AlertDialog bkDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
-                .setTitle("JSON Backup & Restore")
-                .setMessage(summary)
-                .setPositiveButton("Export JSON", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int w) {
-                        startExportBackup();
-                    }
-                })
-                .setNeutralButton("Restore JSON", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int w) {
-                        startRestoreBackup();
-                    }
-                })
-                .setNegativeButton("Close", null)
-                .show();
-        UiHelper.styleAlertDialog(this, bkDlg);
-    }
-
-    private void startExportBackup() {
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/json");
-        intent.putExtra(Intent.EXTRA_TITLE, "studyecho_backup_" + DateUtil.todayIso() + ".json");
-        try {
-            startActivityForResult(intent, REQ_EXPORT_JSON);
-        } catch (Exception ex) {
-            showErrorDialog("Export Unavailable", "Could not open file saver: " + ex.getMessage());
-        }
-    }
-
-    private void startRestoreBackup() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                new String[] {"application/json", "text/plain", "application/octet-stream"});
-        try {
-            startActivityForResult(intent, REQ_RESTORE_JSON);
-        } catch (Exception ex) {
-            showErrorDialog("Restore Unavailable", "Could not open file picker: " + ex.getMessage());
-        }
+        BackupManager.showBackupRestoreDialog(this, repo, new Runnable() {
+            @Override
+            public void run() {
+                revBookFilterId = -1L;
+                selectedDateIso = DateUtil.todayIso();
+                refreshUi();
+            }
+        });
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
-            return;
-        }
-        Uri uri = data.getData();
-        if (requestCode == REQ_EXPORT_JSON) {
-            performExportToUri(uri);
-        } else if (requestCode == REQ_RESTORE_JSON) {
-            performRestoreFromUri(uri);
-        }
-    }
-
-    private void performExportToUri(Uri uri) {
-        try {
-            BackupJsonCodec.BackupPayload payload = repo.exportBackupPayload(
-                    DateUtil.todayIso(), AppPrefs.getDefaultMethodId(this), AppPrefs.getExamDate(this));
-            String json = BackupJsonCodec.encode(payload);
-            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                if (os == null) {
-                    throw new IOException("Unable to open output stream");
-                }
-                os.write(json.getBytes(StandardCharsets.UTF_8));
-                os.flush();
+        BackupManager.handleActivityResult(this, requestCode, resultCode, data, repo, new Runnable() {
+            @Override
+            public void run() {
+                revBookFilterId = -1L;
+                selectedDateIso = DateUtil.todayIso();
+                refreshUi();
             }
-            Toast.makeText(this,
-                    "Backup exported (" + payload.books.size() + " books, "
-                            + payload.sessions.size() + " sessions)",
-                    Toast.LENGTH_LONG).show();
-        } catch (Exception ex) {
-            showErrorDialog("Export Failed", ex.getMessage() != null ? ex.getMessage() : "Unknown error");
-        }
-    }
-
-    private void performRestoreFromUri(Uri uri) {
-        try {
-            String json = readUtf8FromUri(uri);
-            final BackupJsonCodec.BackupPayload payload = BackupJsonCodec.decode(json);
-            String dateInfo = (payload.exportedAt != null && !payload.exportedAt.isEmpty())
-                    ? payload.exportedAt
-                    : "unknown date";
-            String msg = "Backup from: " + dateInfo + "\n"
-                    + "• Books: " + payload.books.size() + "\n"
-                    + "• Study Sessions: " + payload.sessions.size() + "\n"
-                    + "• Revision Checkpoints: " + payload.sessionRevisions.size() + "\n\n"
-                    + "Restoring will replace all current data in the app. Continue?";
-
-            AlertDialog resDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
-                    .setTitle("Confirm JSON Restore")
-                    .setMessage(msg)
-                    .setPositiveButton("Restore", new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface d, int w) {
-                            try {
-                                repo.restoreFromBackup(payload);
-                                revBookFilterId = -1L;
-                                selectedDateIso = DateUtil.todayIso();
-                                refreshUi();
-                                Toast.makeText(MainActivity.this,
-                                        "Restored " + payload.sessions.size() + " study sessions",
-                                        Toast.LENGTH_LONG).show();
-                            } catch (Exception ex) {
-                                showErrorDialog("Restore Failed",
-                                        ex.getMessage() != null ? ex.getMessage() : "Database error");
-                            }
-                        }
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            UiHelper.styleAlertDialog(this, resDlg);
-        } catch (Exception ex) {
-            showErrorDialog("Invalid Backup File",
-                    ex.getMessage() != null ? ex.getMessage() : "Could not read JSON backup");
-        }
-    }
-
-    private String readUtf8FromUri(Uri uri) throws IOException {
-        try (InputStream is = getContentResolver().openInputStream(uri)) {
-            if (is == null) {
-                throw new IOException("Unable to open selected file");
-            }
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int total = 0;
-            int read;
-            while ((read = is.read(buf)) != -1) {
-                total += read;
-                if (total > MAX_BACKUP_BYTES) {
-                    throw new IOException("Backup file is too large (> 10 MB)");
-                }
-                baos.write(buf, 0, read);
-            }
-            return new String(baos.toByteArray(), StandardCharsets.UTF_8);
-        }
-    }
-
-    private void showErrorDialog(String title, String message) {
-        AlertDialog errDlg = new AlertDialog.Builder(this, ThemeManager.getDialogThemeRes(this))
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton("OK", null)
-                .show();
-        UiHelper.styleAlertDialog(this, errDlg);
+        });
     }
 
     private View createFooterCredit() {
@@ -2245,7 +2115,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.6";
+            return "1.8";
         }
     }
 }

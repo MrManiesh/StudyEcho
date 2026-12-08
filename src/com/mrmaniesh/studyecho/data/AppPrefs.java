@@ -17,6 +17,7 @@ public final class AppPrefs {
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_ACCENT_PALETTE = "accent_palette";
     private static final String KEY_DYNAMIC_COLORS = "dynamic_colors";
+    private static final String KEY_LAST_BACKUP_AT = "last_backup_at";
 
     public static final String THEME_SYSTEM = "system";
     public static final String THEME_LIGHT = "light";
@@ -104,5 +105,14 @@ public final class AppPrefs {
 
     public static void setDynamicColors(Context ctx, boolean enabled) {
         prefs(ctx).edit().putBoolean(KEY_DYNAMIC_COLORS, enabled).apply();
+    }
+
+    public static String getLastBackupAt(Context ctx) {
+        String val = prefs(ctx).getString(KEY_LAST_BACKUP_AT, "");
+        return (val != null && !val.trim().isEmpty()) ? val.trim() : null;
+    }
+
+    public static void setLastBackupAt(Context ctx, String dateIso) {
+        prefs(ctx).edit().putString(KEY_LAST_BACKUP_AT, dateIso == null ? "" : dateIso.trim()).apply();
     }
 }

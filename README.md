@@ -13,8 +13,8 @@
 </p>
 <p>
   <img src="https://img.shields.io/badge/PRIVACY-100%25%20OFFLINE-2D5A3C?style=for-the-badge&labelColor=161D18" alt="100% Offline" />
-  <a href="https://github.com/MrManiesh/StudyEcho/releases/tag/v1.6">
-    <img src="https://img.shields.io/badge/LATEST%20RELEASE-V1.6-2D5A3C?style=for-the-badge&labelColor=161D18" alt="Latest Release v1.6" />
+  <a href="https://github.com/MrManiesh/StudyEcho/releases/tag/v1.8">
+    <img src="https://img.shields.io/badge/LATEST%20RELEASE-V1.8-2D5A3C?style=for-the-badge&labelColor=161D18" alt="Latest Release v1.8" />
   </a>
 </p>
 
@@ -118,12 +118,12 @@ This runs all `LogicTest` unit tests on the JVM, compiles resources with `aapt2`
 
 ## Project Structure
 
-- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 7`, `v1.6`).
+- `AndroidManifest.xml` — App manifest, launcher, onboarding, settings activities, and home-screen widget receiver (`versionCode 9`, `v1.8`).
 - `src/com/mrmaniesh/studyecho/`
-  - `MainActivity.java` — 4-tab controller (`Today`, `Revisions`, `Books`, `Report`), Floating Pill Navigation, dialogs, and SAF JSON backup/restore.
+  - `MainActivity.java` — 4-tab controller (`Today`, `Revisions`, `Books`, `Report`), Floating Pill Navigation, and study/revision dialogs.
   - `OnboardingActivity.java` — First-launch locked study method selector.
-  - `SettingsActivity.java` — Expressive Settings screen (Hero Summary Card, Theme Mode toggle, Dynamic Colors switch, Accent Palette grid).
-  - `data/` — `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + migrations), `TrackerRepository.java`.
+  - `SettingsActivity.java` — Expressive Settings screen (Hero Summary Card, Theme Mode toggle, Dynamic Colors switch, Accent Palette grid, and Backup/Restore).
+  - `data/` — `BackupManager.java` (async SAF Replace/Merge/Undo backup), `AppPrefs.java`, `TrackerDbHelper.java` (SQLite schema v3 + migrations), `TrackerRepository.java`.
   - `logic/` — Pure-Java `StudyMethod.java`, `DateUtil.java`, `RevisionScheduler.java`, `FormatUtil.java`, `SimpleJson.java`, `BackupJsonCodec.java`.
   - `model/` — `Book`, `StudySession`, `SessionRevision`, `RevisionTask`, `RevisionLog`, `BookDailySummary`, `DayTotal`, `OverallStats`.
   - `ui/` — `ThemeManager.java`, `StudyBarChartView.java`, `UiHelper.java`.

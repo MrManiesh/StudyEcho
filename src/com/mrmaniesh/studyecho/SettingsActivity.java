@@ -21,6 +21,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.mrmaniesh.studyecho.data.AppPrefs;
+import com.mrmaniesh.studyecho.data.BackupManager;
+import com.mrmaniesh.studyecho.data.TrackerRepository;
 import com.mrmaniesh.studyecho.logic.DateUtil;
 import com.mrmaniesh.studyecho.logic.StudyMethod;
 import com.mrmaniesh.studyecho.ui.ThemeManager;
@@ -38,11 +40,13 @@ public class SettingsActivity extends Activity {
     private TextView tvTitle;
     private TextView tvSubtitle;
     private LinearLayout contentContainer;
+    private TrackerRepository repo;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
+        repo = new TrackerRepository(this);
 
         rootView = findViewById(R.id.settings_root);
         btnBack = findViewById(R.id.btn_settings_back);
@@ -58,6 +62,17 @@ public class SettingsActivity extends Activity {
         });
 
         renderSettings();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        BackupManager.handleActivityResult(this, requestCode, resultCode, data, repo, new Runnable() {
+            @Override
+            public void run() {
+                renderSettings();
+            }
+        });
     }
 
     private void renderSettings() {
@@ -82,11 +97,73 @@ public class SettingsActivity extends Activity {
         // 3. Appearance & Expressive Main Card
         contentContainer.addView(buildAppearanceCard(p));
 
-        // 4. Section Header: Study Setup & Info
+        // 4. Section Header: Data & Backup
+        contentContainer.addView(buildSectionHeaderWithBadge(
+                p, R.drawable.ic_backup, "Data & Backup"));
+        contentContainer.addView(buildBackupCard(p));
+
+        // 5. Section Header: Study Setup & Info
         contentContainer.addView(buildSectionHeaderWithBadge(
                 p, R.drawable.ic_books, "Study Method & App"));
         contentContainer.addView(buildStudyMethodInfoCard(p));
         contentContainer.addView(buildAboutCard(p));
+    }
+
+    private View buildBackupCard(ThemeManager.ThemePalette p) {
+        LinearLayout card = UiHelper.createCard(this);
+        String lastBackup = AppPrefs.getLastBackupAt(this);
+        String lastStr = lastBackup != null
+                ? "Last backup: " + DateUtil.formatShortDate(lastBackup)
+                : "Last backup: Never";
+
+        TextView tvDesc = new TextView(this);
+        tvDesc.setText("Export books, study sessions, revisions, exam date, and theme settings as JSON, or Replace / Merge from a backup.\n" + lastStr);
+        tvDesc.setTextColor(p.textSecondary);
+        tvDesc.setTextSize(12.5f);
+        card.addView(tvDesc);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rLp.topMargin = UiHelper.dp(this, 12);
+        row.setLayoutParams(rLp);
+
+        TextView btnExport = UiHelper.createChip(this, "Export JSON", true);
+        btnExport.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                BackupManager.startExportBackup(SettingsActivity.this);
+            }
+        });
+        TextView btnRestore = UiHelper.createChip(this, "Restore JSON", false);
+        btnRestore.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                BackupManager.startRestoreBackup(SettingsActivity.this);
+            }
+        });
+        row.addView(btnExport);
+        row.addView(btnRestore);
+
+        if (BackupManager.hasPreRestoreSnapshot(this)) {
+            TextView btnUndo = UiHelper.createChip(this, "Options", false);
+            btnUndo.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    BackupManager.showBackupRestoreDialog(SettingsActivity.this, repo, new Runnable() {
+                        @Override
+                        public void run() {
+                            renderSettings();
+                        }
+                    });
+                }
+            });
+            row.addView(btnUndo);
+        }
+
+        card.addView(row);
+        return card;
     }
 
     private View buildHeroSummaryCard(ThemeManager.ThemePalette p) {
@@ -617,7 +694,7 @@ public class SettingsActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.6";
+            return "1.8";
         }
     }
 }

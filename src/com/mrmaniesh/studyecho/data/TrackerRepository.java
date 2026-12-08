@@ -22,8 +22,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Single data-access repository backed by SQLite for books, study sessions, and spaced-repetition checkpoints.
@@ -155,43 +158,84 @@ public class TrackerRepository {
                 db.update(TrackerDbHelper.T_SESSION_REVISIONS, rcv,
                         "session_id = ?", new String[] {String.valueOf(sessionId)});
             } else {
-                Map<Integer, SessionRevision> oldByStage = new HashMap<>();
-                try (Cursor c = db.rawQuery("SELECT * FROM " + TrackerDbHelper.T_SESSION_REVISIONS + " WHERE session_id = ?",
-                        new String[] {String.valueOf(sessionId)})) {
-                    while (c.moveToNext()) {
-                        SessionRevision old = readSessionRevision(c);
-                        oldByStage.put(old.stage, old);
-                    }
-                }
-                db.delete(TrackerDbHelper.T_SESSION_REVISIONS, "session_id = ?", new String[] {String.valueOf(sessionId)});
-                List<StudyMethod.PlannedCheckpoint> plan = preset.planCheckpoints(studyDateIso, examDateIso);
-                long now = System.currentTimeMillis();
-                for (StudyMethod.PlannedCheckpoint cp : plan) {
-                    SessionRevision old = oldByStage.get(cp.stage);
-                    ContentValues rcv = new ContentValues();
-                    rcv.put("session_id", sessionId);
-                    rcv.put("book_id", bookId);
-                    rcv.put("stage", cp.stage);
-                    rcv.put("interval_days", cp.intervalDays);
-                    rcv.put("stage_label", cp.label);
-                    rcv.put("due_date", cp.dueDate);
-                    if (old != null && old.done) {
-                        rcv.put("done", 1);
-                        rcv.put("done_date", old.doneDate);
-                        rcv.put("duration_minutes", old.durationMinutes);
-                    } else {
-                        rcv.put("done", 0);
-                        rcv.putNull("done_date");
-                        rcv.put("duration_minutes", 0);
-                    }
-                    rcv.put("created_at", now);
-                    db.insertOrThrow(TrackerDbHelper.T_SESSION_REVISIONS, null, rcv);
-                }
+                rebuildSessionRevisionsInTx(db, sessionId, bookId, studyDateIso, preset, examDateIso);
             }
 
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
+        }
+    }
+
+    /**
+     * Re-applies the chosen study method to existing sessions while preserving completed revision checkmarks.
+     */
+    public void reapplyMethodToAllSessions(String methodId, String examDateIso) {
+        StudyMethod.Preset preset = StudyMethod.findById(methodId);
+        SQLiteDatabase db = dbHelper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            List<long[]> ids = new ArrayList<>();
+            List<String> dates = new ArrayList<>();
+            try (Cursor c = db.rawQuery(
+                    "SELECT id, book_id, study_date FROM " + TrackerDbHelper.T_SESSIONS, null)) {
+                while (c.moveToNext()) {
+                    ids.add(new long[] {c.getLong(0), c.getLong(1)});
+                    dates.add(c.getString(2));
+                }
+            }
+            for (int i = 0; i < ids.size(); i++) {
+                long sessionId = ids.get(i)[0];
+                long bookId = ids.get(i)[1];
+                String studyDateIso = dates.get(i);
+                ContentValues scv = new ContentValues();
+                scv.put("method_id", preset.id);
+                db.update(TrackerDbHelper.T_SESSIONS, scv, "id = ?", new String[] {String.valueOf(sessionId)});
+                rebuildSessionRevisionsInTx(db, sessionId, bookId, studyDateIso, preset, examDateIso);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private void rebuildSessionRevisionsInTx(SQLiteDatabase db,
+                                             long sessionId,
+                                             long bookId,
+                                             String studyDateIso,
+                                             StudyMethod.Preset preset,
+                                             String examDateIso) {
+        Map<Integer, SessionRevision> oldByStage = new HashMap<>();
+        try (Cursor c = db.rawQuery("SELECT * FROM " + TrackerDbHelper.T_SESSION_REVISIONS + " WHERE session_id = ?",
+                new String[] {String.valueOf(sessionId)})) {
+            while (c.moveToNext()) {
+                SessionRevision old = readSessionRevision(c);
+                oldByStage.put(old.stage, old);
+            }
+        }
+        db.delete(TrackerDbHelper.T_SESSION_REVISIONS, "session_id = ?", new String[] {String.valueOf(sessionId)});
+        List<StudyMethod.PlannedCheckpoint> plan = preset.planCheckpoints(studyDateIso, examDateIso);
+        long now = System.currentTimeMillis();
+        for (StudyMethod.PlannedCheckpoint cp : plan) {
+            SessionRevision old = oldByStage.get(cp.stage);
+            ContentValues rcv = new ContentValues();
+            rcv.put("session_id", sessionId);
+            rcv.put("book_id", bookId);
+            rcv.put("stage", cp.stage);
+            rcv.put("interval_days", cp.intervalDays);
+            rcv.put("stage_label", cp.label);
+            rcv.put("due_date", cp.dueDate);
+            if (old != null && old.done) {
+                rcv.put("done", 1);
+                rcv.put("done_date", old.doneDate);
+                rcv.put("duration_minutes", old.durationMinutes);
+            } else {
+                rcv.put("done", 0);
+                rcv.putNull("done_date");
+                rcv.put("duration_minutes", 0);
+            }
+            rcv.put("created_at", now);
+            db.insertOrThrow(TrackerDbHelper.T_SESSION_REVISIONS, null, rcv);
         }
     }
 
@@ -678,24 +722,7 @@ public class TrackerRepository {
             }
 
             for (SessionRevision r : payload.sessionRevisions) {
-                ContentValues cv = new ContentValues();
-                if (r.id > 0) {
-                    cv.put("id", r.id);
-                }
-                cv.put("session_id", r.sessionId);
-                cv.put("book_id", r.bookId);
-                cv.put("stage", r.stage);
-                cv.put("interval_days", r.intervalDays);
-                cv.put("stage_label", r.stageLabel != null ? r.stageLabel : ("Day " + r.intervalDays));
-                cv.put("due_date", r.dueDate);
-                cv.put("done", r.done ? 1 : 0);
-                if (r.done && r.doneDate != null) {
-                    cv.put("done_date", r.doneDate);
-                } else {
-                    cv.putNull("done_date");
-                }
-                cv.put("duration_minutes", r.durationMinutes);
-                cv.put("created_at", r.createdAt);
+                ContentValues cv = revisionContentValues(r, r.sessionId, r.bookId, r.id > 0);
                 db.insertOrThrow(TrackerDbHelper.T_SESSION_REVISIONS, null, cv);
             }
 
@@ -703,6 +730,140 @@ public class TrackerRepository {
         } finally {
             db.endTransaction();
         }
+    }
+
+    public static final class MergeResult {
+        public int booksAdded;
+        public int sessionsAdded;
+        public int sessionsSkipped;
+    }
+
+    /**
+     * Merges books, sessions, and revisions from backup without deleting existing data or duplicating sessions.
+     */
+    public MergeResult mergeFromBackup(BackupJsonCodec.BackupPayload payload) {
+        if (payload == null) {
+            throw new IllegalArgumentException("Backup payload is null");
+        }
+        MergeResult result = new MergeResult();
+        SQLiteDatabase db = dbHelper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            Map<String, Long> existingBooksByName = new HashMap<>();
+            try (Cursor c = db.rawQuery("SELECT id, name FROM " + TrackerDbHelper.T_BOOKS, null)) {
+                while (c.moveToNext()) {
+                    String key = c.getString(1).trim().toLowerCase(Locale.US);
+                    if (!existingBooksByName.containsKey(key)) {
+                        existingBooksByName.put(key, c.getLong(0));
+                    }
+                }
+            }
+
+            Map<Long, Long> bookIdMap = new HashMap<>();
+            for (Book b : payload.books) {
+                String key = b.name.trim().toLowerCase(Locale.US);
+                Long localId = existingBooksByName.get(key);
+                if (localId == null) {
+                    ContentValues cv = new ContentValues();
+                    cv.put("name", b.name.trim());
+                    cv.put("category", b.category);
+                    cv.put("daily_goal_minutes", Math.max(10, b.dailyGoalMinutes));
+                    cv.put("color_hex", b.colorHex);
+                    cv.put("archived", b.archived ? 1 : 0);
+                    cv.put("created_at", b.createdAt);
+                    long insertedId = db.insertOrThrow(TrackerDbHelper.T_BOOKS, null, cv);
+                    existingBooksByName.put(key, insertedId);
+                    bookIdMap.put(b.id, insertedId);
+                    result.booksAdded++;
+                } else {
+                    bookIdMap.put(b.id, localId);
+                }
+            }
+
+            Set<String> existingSignatures = new HashSet<>();
+            try (Cursor c = db.rawQuery(
+                    "SELECT book_id, topic, study_date, duration_minutes FROM " + TrackerDbHelper.T_SESSIONS, null)) {
+                while (c.moveToNext()) {
+                    existingSignatures.add(sessionSignature(
+                            c.getLong(0), c.getString(1), c.getString(2), c.getInt(3)));
+                }
+            }
+
+            Map<Long, List<SessionRevision>> revsBySession = new HashMap<>();
+            for (SessionRevision r : payload.sessionRevisions) {
+                List<SessionRevision> list = revsBySession.get(r.sessionId);
+                if (list == null) {
+                    list = new ArrayList<>();
+                    revsBySession.put(r.sessionId, list);
+                }
+                list.add(r);
+            }
+
+            for (StudySession s : payload.sessions) {
+                Long targetBookIdObj = bookIdMap.get(s.bookId);
+                if (targetBookIdObj == null) {
+                    continue;
+                }
+                long targetBookId = targetBookIdObj;
+                String sig = sessionSignature(targetBookId, s.topic, s.studyDate, s.durationMinutes);
+                if (!existingSignatures.add(sig)) {
+                    result.sessionsSkipped++;
+                    continue;
+                }
+
+                ContentValues cv = new ContentValues();
+                cv.put("book_id", targetBookId);
+                cv.put("topic", s.topic.trim());
+                cv.put("study_date", s.studyDate);
+                cv.put("duration_minutes", Math.max(1, s.durationMinutes));
+                cv.put("notes", s.notes != null ? s.notes : "");
+                cv.put("method_id", s.methodId != null ? s.methodId : StudyMethod.ID_EXPANDED);
+                cv.put("confidence", s.confidence);
+                cv.put("created_at", s.createdAt);
+                long newSessionId = db.insertOrThrow(TrackerDbHelper.T_SESSIONS, null, cv);
+                result.sessionsAdded++;
+
+                List<SessionRevision> revs = revsBySession.get(s.id);
+                if (revs != null) {
+                    for (SessionRevision r : revs) {
+                        ContentValues rcv = revisionContentValues(r, newSessionId, targetBookId, false);
+                        db.insertOrThrow(TrackerDbHelper.T_SESSION_REVISIONS, null, rcv);
+                    }
+                }
+            }
+
+            db.setTransactionSuccessful();
+            return result;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static String sessionSignature(long bookId, String topic, String studyDate, int durationMinutes) {
+        String cleanTopic = topic == null ? "" : topic.trim().toLowerCase(Locale.US);
+        return bookId + "|" + cleanTopic + "|" + studyDate + "|" + durationMinutes;
+    }
+
+    private static ContentValues revisionContentValues(SessionRevision r, long sessionId, long bookId, boolean includeId) {
+        ContentValues cv = new ContentValues();
+        if (includeId && r.id > 0) {
+            cv.put("id", r.id);
+        }
+        cv.put("session_id", sessionId);
+        cv.put("book_id", bookId);
+        cv.put("stage", r.stage);
+        cv.put("interval_days", r.intervalDays);
+        cv.put("stage_label", r.stageLabel != null ? r.stageLabel : ("Day " + r.intervalDays));
+        cv.put("due_date", r.dueDate);
+        cv.put("done", r.done ? 1 : 0);
+        if (r.done && r.doneDate != null) {
+            cv.put("done_date", r.doneDate);
+        } else {
+            cv.putNull("done_date");
+        }
+        cv.put("duration_minutes", r.durationMinutes);
+        cv.put("created_at", r.createdAt);
+        return cv;
     }
 
     // --- Helpers ---

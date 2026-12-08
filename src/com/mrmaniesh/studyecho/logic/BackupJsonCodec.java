@@ -14,19 +14,22 @@ import java.util.Set;
 
 /**
  * Pure-Java JSON encoder/decoder and validator for full backup & restore.
- * Supports exporting schema v3 and importing schema v1, v2, and v3 backups.
+ * Supports exporting schema v4 and importing schema v1, v2, v3, and v4 backups.
  */
 public final class BackupJsonCodec {
 
     public static final String APP_ID = "com.mrmaniesh.studyecho";
     public static final String LEGACY_APP_ID = "com.antigem.rajexamtracker";
-    public static final int SCHEMA_VERSION = 3;
+    public static final int SCHEMA_VERSION = 4;
 
     public static final class BackupPayload {
         public int schemaVersion = SCHEMA_VERSION;
         public String exportedAt;
         public String defaultMethodId = StudyMethod.ID_EXPANDED;
         public String examDate;
+        public String themeMode;
+        public String accentPalette;
+        public Boolean dynamicColors;
         public List<Book> books = new ArrayList<>();
         public List<StudySession> sessions = new ArrayList<>();
         public List<SessionRevision> sessionRevisions = new ArrayList<>();
@@ -44,6 +47,15 @@ public final class BackupJsonCodec {
         root.put("default_method_id", payload.defaultMethodId != null ? payload.defaultMethodId : StudyMethod.ID_EXPANDED);
         root.put("exam_date", payload.examDate);
         root.put("exported_at", payload.exportedAt != null ? payload.exportedAt : DateUtil.todayIso());
+        if (payload.themeMode != null) {
+            root.put("theme_mode", payload.themeMode);
+        }
+        if (payload.accentPalette != null) {
+            root.put("accent_palette", payload.accentPalette);
+        }
+        if (payload.dynamicColors != null) {
+            root.put("dynamic_colors", payload.dynamicColors);
+        }
 
         List<Object> bookList = new ArrayList<>(payload.books.size());
         for (Book b : payload.books) {
@@ -100,11 +112,12 @@ public final class BackupJsonCodec {
         Map<String, Object> root = SimpleJson.parseObject(jsonText);
 
         Object appObj = root.get("app");
-        if (appObj != null) {
-            String appStr = appObj.toString();
-            if (!APP_ID.equals(appStr) && !LEGACY_APP_ID.equals(appStr)) {
-                throw new IllegalArgumentException("Unrecognized backup app: " + appObj);
-            }
+        if (appObj == null) {
+            throw new IllegalArgumentException("Unrecognized backup file (missing app identifier)");
+        }
+        String appStr = appObj.toString();
+        if (!APP_ID.equals(appStr) && !LEGACY_APP_ID.equals(appStr)) {
+            throw new IllegalArgumentException("Unrecognized backup app: " + appObj);
         }
         int version = reqInt(root, "schema_version");
         if (version < 1 || version > SCHEMA_VERSION) {
@@ -116,6 +129,12 @@ public final class BackupJsonCodec {
         payload.exportedAt = optString(root, "exported_at", "");
         payload.defaultMethodId = StudyMethod.findById(optString(root, "default_method_id", StudyMethod.ID_EXPANDED)).id;
         payload.examDate = optIsoDateOrNull(root, "exam_date");
+        payload.themeMode = optAllowedThemeMode(root.get("theme_mode"));
+        payload.accentPalette = optAllowedAccent(root.get("accent_palette"));
+        Object dynObj = root.get("dynamic_colors");
+        if (dynObj instanceof Boolean) {
+            payload.dynamicColors = (Boolean) dynObj;
+        }
 
         List<Object> rawBooks = reqList(root, "books");
         Set<Long> bookIds = new HashSet<>();
@@ -126,7 +145,7 @@ public final class BackupJsonCodec {
             if (b.id <= 0 || !bookIds.add(b.id)) {
                 throw new IllegalArgumentException("Invalid or duplicate book id: " + b.id);
             }
-            b.name = reqNonEmptyString(m, "name");
+            b.name = reqNonEmptyString(m, "name").trim();
             b.category = optString(m, "category", "Other");
             b.dailyGoalMinutes = Math.max(10, optInt(m, "daily_goal_minutes", 60));
             b.colorHex = optString(m, "color_hex", "#2563EB");
@@ -148,7 +167,7 @@ public final class BackupJsonCodec {
             if (!bookIds.contains(s.bookId)) {
                 throw new IllegalArgumentException("Session " + s.id + " references unknown book_id: " + s.bookId);
             }
-            s.topic = reqNonEmptyString(m, "topic");
+            s.topic = reqNonEmptyString(m, "topic").trim();
             s.studyDate = reqIsoDate(m, "study_date");
             s.durationMinutes = reqInt(m, "duration_minutes");
             if (s.durationMinutes <= 0) {
@@ -188,10 +207,14 @@ public final class BackupJsonCodec {
         if (version >= 2) {
             List<Object> rawRevs = reqList(root, "session_revisions");
             Set<String> seenSessionStages = new HashSet<>();
+            Set<Long> seenRevisionIds = new HashSet<>();
             for (Object item : rawRevs) {
                 Map<String, Object> m = asObject(item, "session_revision");
                 SessionRevision sr = new SessionRevision();
                 sr.id = optLong(m, "id", 0L);
+                if (sr.id > 0 && !seenRevisionIds.add(sr.id)) {
+                    throw new IllegalArgumentException("Duplicate revision id: " + sr.id);
+                }
                 sr.sessionId = reqLong(m, "session_id");
                 StudySession parent = sessionMap.get(sr.sessionId);
                 if (parent == null) {
@@ -201,8 +224,11 @@ public final class BackupJsonCodec {
                 if (!bookIds.contains(sr.bookId)) {
                     throw new IllegalArgumentException("Revision references unknown book_id: " + sr.bookId);
                 }
+                if (sr.bookId != parent.bookId) {
+                    throw new IllegalArgumentException("Revision book_id mismatch for session " + sr.sessionId);
+                }
                 sr.stage = reqInt(m, "stage");
-                if (sr.stage < 1 || sr.stage > 10) {
+                if (sr.stage < 1 || sr.stage > 100) {
                     throw new IllegalArgumentException("Invalid revision stage: " + sr.stage);
                 }
                 String key = sr.sessionId + ":" + sr.stage;
@@ -309,5 +335,27 @@ public final class BackupJsonCodec {
         } catch (RuntimeException ex) {
             throw new IllegalArgumentException("Invalid ISO date in " + field + ": " + raw);
         }
+    }
+
+    private static String optAllowedThemeMode(Object val) {
+        if (val == null) {
+            return null;
+        }
+        String s = val.toString();
+        if ("system".equals(s) || "light".equals(s) || "dark".equals(s)) {
+            return s;
+        }
+        return null;
+    }
+
+    private static String optAllowedAccent(Object val) {
+        if (val == null) {
+            return null;
+        }
+        String s = val.toString();
+        if ("forest".equals(s) || "indigo".equals(s) || "ocean".equals(s) || "terracotta".equals(s)) {
+            return s;
+        }
+        return null;
     }
 }

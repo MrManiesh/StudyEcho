@@ -28,6 +28,9 @@ public final class SimpleJson {
         if (json == null) {
             throw new JsonException("Empty JSON input");
         }
+        if (!json.isEmpty() && json.charAt(0) == '\uFEFF') {
+            json = json.substring(1);
+        }
         SimpleJson p = new SimpleJson(json);
         p.skipWs();
         Object val = p.readValue();

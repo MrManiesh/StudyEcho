@@ -184,17 +184,38 @@ public class LogicTest {
         sr1.createdAt = 3000L;
         payload.sessionRevisions.add(sr1);
 
+        payload.themeMode = "dark";
+        payload.accentPalette = "ocean";
+        payload.dynamicColors = Boolean.TRUE;
+
         String json = BackupJsonCodec.encode(payload);
-        BackupJsonCodec.BackupPayload decoded = BackupJsonCodec.decode(json);
+        // Also test UTF-8 BOM stripping
+        BackupJsonCodec.BackupPayload decoded = BackupJsonCodec.decode("\uFEFF" + json);
         assertEquals("2026-12-07", decoded.exportedAt, "backup exportedAt");
         assertEquals(StudyMethod.ID_SPRINT_147, decoded.defaultMethodId, "backup defaultMethodId");
         assertEquals("2026-12-30", decoded.examDate, "backup examDate");
+        assertEquals("dark", decoded.themeMode, "backup themeMode");
+        assertEquals("ocean", decoded.accentPalette, "backup accentPalette");
+        assertEquals(Boolean.TRUE, decoded.dynamicColors, "backup dynamicColors");
         assertEquals(2, decoded.books.size(), "backup books size");
         assertEquals("Computer \"Basic\" & IT", decoded.books.get(1).name, "backup escaped book name");
         assertEquals(1, decoded.sessions.size(), "backup sessions size");
         assertEquals(StudyMethod.ID_SPRINT_147, decoded.sessions.get(0).methodId, "backup session methodId");
         assertEquals(StudySession.CONFIDENCE_AMBER, decoded.sessions.get(0).confidence, "backup session confidence");
         assertEquals("Day 4", decoded.sessionRevisions.get(0).stageLabel, "backup stageLabel");
+
+        // Stage > 10 supported cleanly in v4
+        SessionRevision srHigh = new SessionRevision();
+        srHigh.id = 2L;
+        srHigh.sessionId = 10L;
+        srHigh.bookId = 1L;
+        srHigh.stage = 12;
+        srHigh.intervalDays = 15;
+        srHigh.stageLabel = "Review 12";
+        srHigh.dueDate = "2027-01-15";
+        payload.sessionRevisions.add(srHigh);
+        BackupJsonCodec.BackupPayload decodedHigh = BackupJsonCodec.decode(BackupJsonCodec.encode(payload));
+        assertEquals(2, decodedHigh.sessionRevisions.size(), "stage 12 revision decoded");
 
         // Legacy v1 JSON backup auto-upgrade test
         String v1Json = "{\"app\":\"com.antigem.rajexamtracker\",\"schema_version\":1,\"exported_at\":\"2026-12-07\","
@@ -209,11 +230,26 @@ public class LogicTest {
 
         // Validation failure cases
         assertDecodeFails("{bad json", "malformed json");
-        assertDecodeFails("{\"schema_version\": 99, \"books\":[], \"study_sessions\":[], \"session_revisions\":[]}",
+        assertDecodeFails("{\"schema_version\": 3, \"books\":[], \"study_sessions\":[], \"session_revisions\":[]}",
+                "missing app identifier");
+        assertDecodeFails("{\"app\":\"com.mrmaniesh.studyecho\",\"schema_version\": 99, \"books\":[], \"study_sessions\":[], \"session_revisions\":[]}",
                 "unsupported schema version");
         assertDecodeFails("{\"app\":\"com.antigem.rajexamtracker\",\"schema_version\":3,\"books\":[],"
                 + "\"study_sessions\":[{\"id\":1,\"book_id\":999,\"topic\":\"T\",\"study_date\":\"2026-12-07\",\"duration_minutes\":30}],"
                 + "\"session_revisions\":[]}", "dangling book_id");
+        assertDecodeFails("{\"app\":\"com.mrmaniesh.studyecho\",\"schema_version\":4,"
+                + "\"books\":[{\"id\":1,\"name\":\"A\"},{\"id\":2,\"name\":\"B\"}],"
+                + "\"study_sessions\":[{\"id\":1,\"book_id\":1,\"topic\":\"T\",\"study_date\":\"2026-12-07\",\"duration_minutes\":30}],"
+                + "\"session_revisions\":[{\"id\":1,\"session_id\":1,\"book_id\":2,\"stage\":1,\"interval_days\":3,\"due_date\":\"2026-12-10\"}]}",
+                "mismatched revision book_id");
+        assertDecodeFails("{\"app\":\"com.mrmaniesh.studyecho\",\"schema_version\":4,"
+                + "\"books\":[{\"id\":1,\"name\":\"A\"}],"
+                + "\"study_sessions\":[{\"id\":1,\"book_id\":1,\"topic\":\"T\",\"study_date\":\"2026-12-07\",\"duration_minutes\":30}],"
+                + "\"session_revisions\":["
+                + "{\"id\":7,\"session_id\":1,\"book_id\":1,\"stage\":1,\"interval_days\":3,\"due_date\":\"2026-12-10\"},"
+                + "{\"id\":7,\"session_id\":1,\"book_id\":1,\"stage\":2,\"interval_days\":7,\"due_date\":\"2026-12-14\"}"
+                + "]}",
+                "duplicate revision id");
 
         assertTrue(failed == 0, "all tests pass");
         System.out.println("LogicTest: " + passed + " passed, " + failed + " failed.");
