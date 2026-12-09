@@ -187,6 +187,7 @@ public class LogicTest {
         payload.themeMode = "dark";
         payload.accentPalette = "ocean";
         payload.dynamicColors = Boolean.TRUE;
+        payload.logoChoice = "midnight";
 
         String json = BackupJsonCodec.encode(payload);
         // Also test UTF-8 BOM stripping
@@ -197,6 +198,7 @@ public class LogicTest {
         assertEquals("dark", decoded.themeMode, "backup themeMode");
         assertEquals("ocean", decoded.accentPalette, "backup accentPalette");
         assertEquals(Boolean.TRUE, decoded.dynamicColors, "backup dynamicColors");
+        assertEquals("midnight", decoded.logoChoice, "backup logoChoice");
         assertEquals(2, decoded.books.size(), "backup books size");
         assertEquals("Computer \"Basic\" & IT", decoded.books.get(1).name, "backup escaped book name");
         assertEquals(1, decoded.sessions.size(), "backup sessions size");

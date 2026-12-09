@@ -30,6 +30,7 @@ public final class BackupJsonCodec {
         public String themeMode;
         public String accentPalette;
         public Boolean dynamicColors;
+        public String logoChoice;
         public List<Book> books = new ArrayList<>();
         public List<StudySession> sessions = new ArrayList<>();
         public List<SessionRevision> sessionRevisions = new ArrayList<>();
@@ -55,6 +56,9 @@ public final class BackupJsonCodec {
         }
         if (payload.dynamicColors != null) {
             root.put("dynamic_colors", payload.dynamicColors);
+        }
+        if (payload.logoChoice != null) {
+            root.put("logo_choice", payload.logoChoice);
         }
 
         List<Object> bookList = new ArrayList<>(payload.books.size());
@@ -135,6 +139,7 @@ public final class BackupJsonCodec {
         if (dynObj instanceof Boolean) {
             payload.dynamicColors = (Boolean) dynObj;
         }
+        payload.logoChoice = optAllowedLogoChoice(root.get("logo_choice"));
 
         List<Object> rawBooks = reqList(root, "books");
         Set<Long> bookIds = new HashSet<>();
@@ -354,6 +359,19 @@ public final class BackupJsonCodec {
         }
         String s = val.toString();
         if ("forest".equals(s) || "indigo".equals(s) || "ocean".equals(s) || "terracotta".equals(s)) {
+            return s;
+        }
+        return null;
+    }
+
+    private static String optAllowedLogoChoice(Object val) {
+        if (val == null) {
+            return null;
+        }
+        String s = val.toString();
+        if ("auto".equals(s) || "forest".equals(s) || "indigo".equals(s)
+                || "ocean".equals(s) || "terracotta".equals(s)
+                || "midnight".equals(s) || "classic".equals(s)) {
             return s;
         }
         return null;

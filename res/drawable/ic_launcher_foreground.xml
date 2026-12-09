@@ -4,23 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Open book left & right pages -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M28,35c0,-2.2 1.8,-4 4,-4h19c2.2,0 4,1.8 4,4v37c-3,-1.8 -6.8,-2.5 -11,-2.5H32c-2.2,0 -4,-1.8 -4,-4V35z" />
     <path
-        android:fillColor="#E2E8F0"
+        android:fillColor="#D4F0DC"
         android:pathData="M80,35c0,-2.2 -1.8,-4 -4,-4H57c-2.2,0 -4,1.8 -4,4v37c3,-1.8 6.8,-2.5 11,-2.5h12c2.2,0 4,-1.8 4,-4V35z" />
-    <!-- Text lines on pages -->
     <path
-        android:fillColor="#93C5FD"
+        android:fillColor="#78BF8E"
         android:pathData="M34,41h13v2.5H34zM34,47h13v2.5H34zM34,53h10v2.5H34z" />
     <path
-        android:fillColor="#93C5FD"
+        android:fillColor="#78BF8E"
         android:pathData="M61,41h13v2.5H61zM61,47h11v2.5H61z" />
-    <!-- Amber/Emerald Revision Checkmark Badge -->
     <path
-        android:fillColor="#F59E0B"
+        android:fillColor="#E58E1A"
         android:pathData="M68,54a13,13 0 1,0 0,26a13,13 0 1,0 0,-26z" />
     <path
         android:fillColor="#FFFFFF"

@@ -44,6 +44,7 @@ import com.mrmaniesh.studyecho.model.RevisionLog;
 import com.mrmaniesh.studyecho.model.RevisionTask;
 import com.mrmaniesh.studyecho.model.SessionRevision;
 import com.mrmaniesh.studyecho.model.StudySession;
+import com.mrmaniesh.studyecho.ui.IconManager;
 import com.mrmaniesh.studyecho.ui.StudyBarChartView;
 import com.mrmaniesh.studyecho.ui.ThemeManager;
 import com.mrmaniesh.studyecho.ui.UiHelper;
@@ -113,6 +114,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        IconManager.syncLauncherIcon(this);
         setContentView(R.layout.activity_main);
 
         repo = new TrackerRepository(this);
@@ -1372,23 +1374,7 @@ public class MainActivity extends Activity {
 
         // About StudyEcho Card
         tabContentContainer.addView(UiHelper.createSectionTitle(this, "About StudyEcho"));
-        LinearLayout aboutCard = UiHelper.createCard(this);
-        TextView aboutTitle = new TextView(this);
-        aboutTitle.setText(getString(R.string.app_name) + " v" + getAppVersionName() + "  •  Open Source");
-        aboutTitle.setTextColor(activePalette.textPrimary);
-        aboutTitle.setTextSize(14.5f);
-        aboutTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        aboutCard.addView(aboutTitle);
-
-        TextView aboutCredit = new TextView(this);
-        aboutCredit.setText(getString(R.string.author_credit));
-        aboutCredit.setTextColor(activePalette.textSecondary);
-        aboutCredit.setTextSize(13f);
-        aboutCredit.setPadding(0, UiHelper.dp(this, 4), 0, 0);
-        aboutCard.addView(aboutCredit);
-
-        UiHelper.addAboutActionButtons(this, aboutCard, getAppVersionName(), activeMethod.id);
-        tabContentContainer.addView(aboutCard);
+        tabContentContainer.addView(UiHelper.createAboutCard(this, getAppVersionName(), activeMethod.id));
     }
 
     // ==================== DIALOGS & ACTIONS ====================
@@ -2098,7 +2084,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.9";
+            return "1.10";
         }
     }
 }

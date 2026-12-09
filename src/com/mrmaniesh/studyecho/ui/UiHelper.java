@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -230,6 +231,49 @@ public final class UiHelper {
                 btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             }
         }
+    }
+
+    /**
+     * Builds the shared About StudyEcho card with active themed logo, author credit, Feedback & GitHub buttons.
+     */
+    public static LinearLayout createAboutCard(Context ctx, String versionName, String methodId) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
+        LinearLayout card = createCard(ctx);
+
+        LinearLayout hdr = new LinearLayout(ctx);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+
+        IconManager.LogoSpec logoSpec = IconManager.getEffectiveLogoSpec(ctx);
+        ImageView ivAboutLogo = new ImageView(ctx);
+        int aPx = dp(ctx, 36);
+        LinearLayout.LayoutParams alLp = new LinearLayout.LayoutParams(aPx, aPx);
+        alLp.rightMargin = dp(ctx, 10);
+        ivAboutLogo.setLayoutParams(alLp);
+        ivAboutLogo.setImageResource(logoSpec.previewDrawableRes);
+        hdr.addView(ivAboutLogo);
+
+        LinearLayout infoCol = new LinearLayout(ctx);
+        infoCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvTitle = new TextView(ctx);
+        tvTitle.setText(ctx.getString(R.string.app_name) + " v" + versionName + "  •  Open Source");
+        tvTitle.setTextColor(p.textPrimary);
+        tvTitle.setTextSize(14.5f);
+        tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        infoCol.addView(tvTitle);
+
+        TextView tvCredit = new TextView(ctx);
+        tvCredit.setText(ctx.getString(R.string.author_credit));
+        tvCredit.setTextColor(p.textSecondary);
+        tvCredit.setTextSize(12.5f);
+        infoCol.addView(tvCredit);
+
+        hdr.addView(infoCol);
+        card.addView(hdr);
+
+        addAboutActionButtons(ctx, card, versionName, methodId);
+        return card;
     }
 
     /**

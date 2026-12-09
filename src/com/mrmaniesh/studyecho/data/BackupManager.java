@@ -23,6 +23,7 @@ import android.widget.Toast;
 import com.mrmaniesh.studyecho.logic.BackupJsonCodec;
 import com.mrmaniesh.studyecho.logic.DateUtil;
 import com.mrmaniesh.studyecho.logic.StudyMethod;
+import com.mrmaniesh.studyecho.ui.IconManager;
 import com.mrmaniesh.studyecho.ui.ThemeManager;
 import com.mrmaniesh.studyecho.ui.UiHelper;
 import com.mrmaniesh.studyecho.widget.TodayWidgetProvider;
@@ -59,6 +60,7 @@ public final class BackupManager {
         payload.themeMode = AppPrefs.getThemeMode(ctx);
         payload.accentPalette = AppPrefs.getAccentPalette(ctx);
         payload.dynamicColors = AppPrefs.isDynamicColors(ctx);
+        payload.logoChoice = AppPrefs.getLogoChoice(ctx);
         return payload;
     }
 
@@ -481,6 +483,10 @@ public final class BackupManager {
                     if (payload.dynamicColors != null) {
                         AppPrefs.setDynamicColors(appCtx, payload.dynamicColors);
                     }
+                    if (payload.logoChoice != null) {
+                        AppPrefs.setLogoChoice(appCtx, payload.logoChoice);
+                    }
+                    IconManager.syncLauncherIcon(appCtx);
                     TodayWidgetProvider.requestUpdateAll(appCtx);
 
                     act.runOnUiThread(new Runnable() {

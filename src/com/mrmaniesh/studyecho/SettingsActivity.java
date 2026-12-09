@@ -25,6 +25,7 @@ import com.mrmaniesh.studyecho.data.BackupManager;
 import com.mrmaniesh.studyecho.data.TrackerRepository;
 import com.mrmaniesh.studyecho.logic.DateUtil;
 import com.mrmaniesh.studyecho.logic.StudyMethod;
+import com.mrmaniesh.studyecho.ui.IconManager;
 import com.mrmaniesh.studyecho.ui.ThemeManager;
 import com.mrmaniesh.studyecho.ui.UiHelper;
 
@@ -177,23 +178,18 @@ public class SettingsActivity extends Activity {
         heroLp.bottomMargin = UiHelper.dp(this, 18);
         hero.setLayoutParams(heroLp);
 
-        // Top Row: Rounded-square icon top-left + White pill badge top-right
+        // Top Row: Active themed App Logo top-left + White pill badge top-right
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        FrameLayout iconBox = new FrameLayout(this);
-        int iconSize = UiHelper.dp(this, 48);
+        IconManager.LogoSpec logoSpec = IconManager.getEffectiveLogoSpec(this);
+        ImageView ivHeroLogo = new ImageView(this);
+        int iconSize = UiHelper.dp(this, 50);
         LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(iconSize, iconSize);
-        iconBox.setLayoutParams(ibLp);
-        iconBox.setBackground(ThemeManager.roundRect(p.heroIconBg, UiHelper.dp(this, 16)));
-        ImageView ivHero = new ImageView(this);
-        ivHero.setImageResource(R.drawable.ic_palette);
-        ivHero.setColorFilter(p.heroIconTint);
-        int ivSize = UiHelper.dp(this, 24);
-        FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(ivSize, ivSize, Gravity.CENTER);
-        iconBox.addView(ivHero, ivLp);
-        topRow.addView(iconBox);
+        ivHeroLogo.setLayoutParams(ibLp);
+        ivHeroLogo.setImageResource(logoSpec.previewDrawableRes);
+        topRow.addView(ivHeroLogo);
 
         View spacer = new View(this);
         spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -526,22 +522,7 @@ public class SettingsActivity extends Activity {
 
             // Checkmark badge on selected swatch
             if (isSelected) {
-                FrameLayout checkBadge = new FrameLayout(this);
-                int cbPx = UiHelper.dp(this, 22);
-                FrameLayout.LayoutParams cbLp = new FrameLayout.LayoutParams(cbPx, cbPx, Gravity.TOP | Gravity.END);
-                int margin = UiHelper.dp(this, 6);
-                cbLp.setMargins(0, margin, margin, 0);
-                GradientDrawable cbBg = new GradientDrawable();
-                cbBg.setShape(GradientDrawable.OVAL);
-                cbBg.setColor(p.dark ? Color.parseColor("#E9EFEA") : Color.parseColor("#161D18"));
-                checkBadge.setBackground(cbBg);
-
-                ImageView ivCheck = new ImageView(this);
-                ivCheck.setImageResource(R.drawable.ic_check);
-                ivCheck.setColorFilter(p.dark ? Color.parseColor("#161D18") : Color.WHITE);
-                checkBadge.addView(ivCheck, new FrameLayout.LayoutParams(
-                        UiHelper.dp(this, 14), UiHelper.dp(this, 14), Gravity.CENTER));
-                swatchCard.addView(checkBadge, cbLp);
+                addCheckBadge(swatchCard, p);
             }
 
             col.addView(swatchCard);
@@ -563,6 +544,7 @@ public class SettingsActivity extends Activity {
                 public void onClick(View v) {
                     AppPrefs.setDynamicColors(SettingsActivity.this, false);
                     AppPrefs.setAccentPalette(SettingsActivity.this, spec.id);
+                    IconManager.syncLauncherIcon(SettingsActivity.this);
                     renderSettings();
                 }
             });
@@ -571,7 +553,161 @@ public class SettingsActivity extends Activity {
         }
         card.addView(gridRow);
 
+        // Soft Divider
+        card.addView(createSoftDivider(p));
+
+        // --- D. App Logo Picker (Auto-match Accent or Manual Selection) ---
+        final String logoChoice = AppPrefs.getLogoChoice(this);
+        final boolean isAutoLogo = AppPrefs.LOGO_AUTO.equals(logoChoice);
+        final IconManager.LogoSpec effectiveLogo = IconManager.getEffectiveLogoSpec(this);
+
+        LinearLayout logoHdrRow = new LinearLayout(this);
+        logoHdrRow.setOrientation(LinearLayout.HORIZONTAL);
+        logoHdrRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout logoTitleCol = new LinearLayout(this);
+        logoTitleCol.setOrientation(LinearLayout.VERTICAL);
+        logoTitleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tvLogoLbl = new TextView(this);
+        tvLogoLbl.setText("App Logo");
+        tvLogoLbl.setTextColor(p.textPrimary);
+        tvLogoLbl.setTextSize(14.5f);
+        tvLogoLbl.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        logoTitleCol.addView(tvLogoLbl);
+
+        TextView tvLogoSub = new TextView(this);
+        tvLogoSub.setText(isAutoLogo
+                ? "Auto-matching theme (" + effectiveLogo.label + ")"
+                : "Manual logo: " + effectiveLogo.label + " (home & in-app)");
+        tvLogoSub.setTextColor(p.textMuted);
+        tvLogoSub.setTextSize(12f);
+        logoTitleCol.addView(tvLogoSub);
+        logoHdrRow.addView(logoTitleCol);
+
+        TextView chipAuto = UiHelper.createChip(this, "Auto", isAutoLogo);
+        LinearLayout.LayoutParams acLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        acLp.leftMargin = UiHelper.dp(this, 8);
+        chipAuto.setLayoutParams(acLp);
+        chipAuto.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                AppPrefs.setLogoChoice(SettingsActivity.this, AppPrefs.LOGO_AUTO);
+                boolean switched = IconManager.syncLauncherIcon(SettingsActivity.this);
+                renderSettings();
+                IconManager.LogoSpec now = IconManager.getEffectiveLogoSpec(SettingsActivity.this);
+                Toast.makeText(SettingsActivity.this,
+                        "App logo set to Auto (" + now.label + ")" + (switched ? " • Home icon updated" : ""),
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        logoHdrRow.addView(chipAuto);
+        card.addView(logoHdrRow);
+
+        List<IconManager.LogoSpec> allLogos = IconManager.getAllLogos();
+        for (int rowIdx = 0; rowIdx < allLogos.size(); rowIdx += 3) {
+            LinearLayout lRow = new LinearLayout(this);
+            lRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams lrLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lrLp.topMargin = UiHelper.dp(this, rowIdx == 0 ? 12 : 10);
+            lRow.setLayoutParams(lrLp);
+
+            for (int colIdx = 0; colIdx < 3; colIdx++) {
+                int idx = rowIdx + colIdx;
+                if (idx >= allLogos.size()) {
+                    View empty = new View(this);
+                    empty.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+                    lRow.addView(empty);
+                    continue;
+                }
+                final IconManager.LogoSpec lSpec = allLogos.get(idx);
+                final boolean selectedLogo = lSpec.id.equals(effectiveLogo.id);
+
+                LinearLayout lCol = new LinearLayout(this);
+                lCol.setOrientation(LinearLayout.VERTICAL);
+                lCol.setGravity(Gravity.CENTER_HORIZONTAL);
+                LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (colIdx < 2) {
+                    lcLp.rightMargin = UiHelper.dp(this, 10);
+                }
+                lCol.setLayoutParams(lcLp);
+
+                FrameLayout tile = new FrameLayout(this);
+                tile.setLayoutParams(new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 76)));
+                GradientDrawable tileBg = new GradientDrawable();
+                tileBg.setShape(GradientDrawable.RECTANGLE);
+                tileBg.setCornerRadius(UiHelper.dp(this, 20));
+                tileBg.setColor(selectedLogo ? p.primaryContainer : p.bgSurfaceAlt);
+                if (selectedLogo) {
+                    int outlineColor = p.dark ? Color.parseColor("#E9EFEA") : Color.parseColor("#161D18");
+                    tileBg.setStroke(UiHelper.dp(this, 3), outlineColor);
+                } else {
+                    tileBg.setStroke(UiHelper.dp(this, 1), ThemeManager.withAlpha(p.textPrimary, 24));
+                }
+                tile.setBackground(tileBg);
+
+                ImageView ivLogo = new ImageView(this);
+                ivLogo.setImageResource(lSpec.previewDrawableRes);
+                int lSize = UiHelper.dp(this, 48);
+                tile.addView(ivLogo, new FrameLayout.LayoutParams(lSize, lSize, Gravity.CENTER));
+
+                if (selectedLogo) {
+                    addCheckBadge(tile, p);
+                }
+                lCol.addView(tile);
+
+                TextView tvLName = new TextView(this);
+                tvLName.setText(lSpec.label);
+                tvLName.setTextSize(12f);
+                tvLName.setGravity(Gravity.CENTER);
+                tvLName.setTextColor(selectedLogo ? p.textPrimary : p.textSecondary);
+                tvLName.setTypeface(Typeface.create("sans-serif-medium", selectedLogo ? Typeface.BOLD : Typeface.NORMAL));
+                LinearLayout.LayoutParams lnLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lnLp.topMargin = UiHelper.dp(this, 6);
+                tvLName.setLayoutParams(lnLp);
+                lCol.addView(tvLName);
+
+                lCol.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AppPrefs.setLogoChoice(SettingsActivity.this, lSpec.id);
+                        boolean switched = IconManager.syncLauncherIcon(SettingsActivity.this);
+                        renderSettings();
+                        Toast.makeText(SettingsActivity.this,
+                                "Logo changed to " + lSpec.label + (switched ? " • Home icon updated" : ""),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+                lRow.addView(lCol);
+            }
+            card.addView(lRow);
+        }
+
         return card;
+    }
+
+    private void addCheckBadge(FrameLayout container, ThemeManager.ThemePalette p) {
+        FrameLayout checkBadge = new FrameLayout(this);
+        int cbPx = UiHelper.dp(this, 22);
+        FrameLayout.LayoutParams cbLp = new FrameLayout.LayoutParams(cbPx, cbPx, Gravity.TOP | Gravity.END);
+        int margin = UiHelper.dp(this, 6);
+        cbLp.setMargins(0, margin, margin, 0);
+        GradientDrawable cbBg = new GradientDrawable();
+        cbBg.setShape(GradientDrawable.OVAL);
+        cbBg.setColor(p.dark ? Color.parseColor("#E9EFEA") : Color.parseColor("#161D18"));
+        checkBadge.setBackground(cbBg);
+
+        ImageView ivCheck = new ImageView(this);
+        ivCheck.setImageResource(R.drawable.ic_check);
+        ivCheck.setColorFilter(p.dark ? Color.parseColor("#161D18") : Color.WHITE);
+        checkBadge.addView(ivCheck, new FrameLayout.LayoutParams(
+                UiHelper.dp(this, 14), UiHelper.dp(this, 14), Gravity.CENTER));
+        container.addView(checkBadge, cbLp);
     }
 
     private View buildStudyMethodInfoCard(ThemeManager.ThemePalette p) {
@@ -622,28 +758,7 @@ public class SettingsActivity extends Activity {
     }
 
     private View buildAboutCard(ThemeManager.ThemePalette p) {
-        LinearLayout card = UiHelper.createCard(this);
-
-        TextView tvTitle = new TextView(this);
-        tvTitle.setText(getString(R.string.app_name) + " v" + getAppVersionName() + "  •  Open Source");
-        tvTitle.setTextColor(p.textPrimary);
-        tvTitle.setTextSize(14.5f);
-        tvTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        card.addView(tvTitle);
-
-        TextView tvCredit = new TextView(this);
-        tvCredit.setText(getString(R.string.author_credit));
-        tvCredit.setTextColor(p.textSecondary);
-        tvCredit.setTextSize(13f);
-        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cLp.topMargin = UiHelper.dp(this, 4);
-        tvCredit.setLayoutParams(cLp);
-        card.addView(tvCredit);
-
-        UiHelper.addAboutActionButtons(this, card, getAppVersionName(), AppPrefs.getDefaultMethodId(this));
-
-        return card;
+        return UiHelper.createAboutCard(this, getAppVersionName(), AppPrefs.getDefaultMethodId(this));
     }
 
     private View createSoftDivider(ThemeManager.ThemePalette p) {
@@ -678,7 +793,7 @@ public class SettingsActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.9";
+            return "1.10";
         }
     }
 }

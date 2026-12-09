@@ -18,6 +18,15 @@ public final class AppPrefs {
     private static final String KEY_ACCENT_PALETTE = "accent_palette";
     private static final String KEY_DYNAMIC_COLORS = "dynamic_colors";
     private static final String KEY_LAST_BACKUP_AT = "last_backup_at";
+    private static final String KEY_LOGO_CHOICE = "logo_choice";
+
+    public static final String LOGO_AUTO = "auto";
+    public static final String LOGO_FOREST = "forest";
+    public static final String LOGO_INDIGO = "indigo";
+    public static final String LOGO_OCEAN = "ocean";
+    public static final String LOGO_TERRACOTTA = "terracotta";
+    public static final String LOGO_MIDNIGHT = "midnight";
+    public static final String LOGO_CLASSIC = "classic";
 
     public static final String THEME_SYSTEM = "system";
     public static final String THEME_LIGHT = "light";
@@ -114,5 +123,23 @@ public final class AppPrefs {
 
     public static void setLastBackupAt(Context ctx, String dateIso) {
         prefs(ctx).edit().putString(KEY_LAST_BACKUP_AT, dateIso == null ? "" : dateIso.trim()).apply();
+    }
+
+    public static String getLogoChoice(Context ctx) {
+        String val = prefs(ctx).getString(KEY_LOGO_CHOICE, LOGO_AUTO);
+        if (LOGO_FOREST.equals(val) || LOGO_INDIGO.equals(val) || LOGO_OCEAN.equals(val)
+                || LOGO_TERRACOTTA.equals(val) || LOGO_MIDNIGHT.equals(val) || LOGO_CLASSIC.equals(val)) {
+            return val;
+        }
+        return LOGO_AUTO;
+    }
+
+    public static void setLogoChoice(Context ctx, String choice) {
+        String safe = LOGO_AUTO;
+        if (LOGO_FOREST.equals(choice) || LOGO_INDIGO.equals(choice) || LOGO_OCEAN.equals(choice)
+                || LOGO_TERRACOTTA.equals(choice) || LOGO_MIDNIGHT.equals(choice) || LOGO_CLASSIC.equals(choice)) {
+            safe = choice;
+        }
+        prefs(ctx).edit().putString(KEY_LOGO_CHOICE, safe).apply();
     }
 }
