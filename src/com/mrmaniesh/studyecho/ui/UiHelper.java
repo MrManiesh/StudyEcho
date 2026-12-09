@@ -277,19 +277,20 @@ public final class UiHelper {
     }
 
     /**
-     * Adds shared Feedback & Suggestions + GitHub action chips inside About cards.
+     * Adds shared Feedback, Check for Updates, and GitHub action chips inside About cards.
      */
     public static void addAboutActionButtons(final Context ctx,
                                              LinearLayout card,
                                              final String versionName,
                                              final String methodId) {
         ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
-        LinearLayout row = new LinearLayout(ctx);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+
+        LinearLayout row1 = new LinearLayout(ctx);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams r1Lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rLp.topMargin = dp(ctx, 12);
-        row.setLayoutParams(rLp);
+        r1Lp.topMargin = dp(ctx, 12);
+        row1.setLayoutParams(r1Lp);
 
         TextView btnFeedback = createChip(ctx, "Feedback & Suggestions ↗", true);
         btnFeedback.setOnClickListener(new View.OnClickListener() {
@@ -298,7 +299,25 @@ public final class UiHelper {
                 openFeedbackPortal(ctx, versionName, methodId);
             }
         });
-        row.addView(btnFeedback);
+        row1.addView(btnFeedback);
+        card.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(ctx);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        r2Lp.topMargin = dp(ctx, 8);
+        row2.setLayoutParams(r2Lp);
+
+        TextView btnUpdate = createChip(ctx, "Check for Updates ↗", false);
+        btnUpdate.setTextColor(p.primary);
+        btnUpdate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openUrl(ctx, ctx.getString(R.string.releases_url));
+            }
+        });
+        row2.addView(btnUpdate);
 
         TextView btnGithub = createChip(ctx, "GitHub ↗", false);
         btnGithub.setTextColor(p.primary);
@@ -308,9 +327,9 @@ public final class UiHelper {
                 openUrl(ctx, ctx.getString(R.string.github_url));
             }
         });
-        row.addView(btnGithub);
+        row2.addView(btnGithub);
 
-        card.addView(row);
+        card.addView(row2);
     }
 
     public static void openFeedbackPortal(Context ctx, String versionName, String methodId) {

@@ -11,5 +11,6 @@
     <string name="action_add_book">Add Book</string>
     <string name="author_credit">Made with ❤️ by Manish Choudhary</string>
     <string name="github_url">https://github.com/MrManiesh</string>
+    <string name="releases_url">https://github.com/MrManiesh/StudyEcho/releases</string>
     <string name="feedback_url">https://mrmaniesh.github.io/StudyEcho/feedback.html</string>
 </resources>

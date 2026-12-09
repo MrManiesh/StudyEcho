@@ -16,8 +16,8 @@
   <a href="https://github.com/MrManiesh/StudyEcho/releases/tag/v1.9">
     <img src="https://img.shields.io/badge/LATEST%20RELEASE-V1.9-2D5A3C?style=for-the-badge&labelColor=161D18" alt="Latest Release v1.9" />
   </a>
-  <a href="https://github.com/MrManiesh/StudyEcho/releases/tag/v1.10-nightly">
-    <img src="https://img.shields.io/badge/NIGHTLY-V1.10-D97706?style=for-the-badge&labelColor=161D18" alt="Nightly v1.10" />
+  <a href="https://github.com/MrManiesh/StudyEcho/releases/tag/v1.11-nightly">
+    <img src="https://img.shields.io/badge/NIGHTLY-V1.11-D97706?style=for-the-badge&labelColor=161D18" alt="Nightly v1.11" />
   </a>
 </p>
 
@@ -121,7 +121,7 @@ This runs all `LogicTest` unit tests on the JVM, compiles resources with `aapt2`
 
 ## Project Structure
 
-- `AndroidManifest.xml` — App manifest, launcher aliases, onboarding, settings activities, and home-screen widget receiver (`versionCode 11`, `v1.10`).
+- `AndroidManifest.xml` — App manifest, launcher aliases, onboarding, settings activities, and home-screen widget receiver (`versionCode 12`, `v1.11`).
 - `src/com/mrmaniesh/studyecho/`
   - `MainActivity.java` — 4-tab controller (`Today`, `Revisions`, `Books`, `Report`), Floating Pill Navigation, and study/revision dialogs.
   - `OnboardingActivity.java` — First-launch locked study method selector.
