@@ -641,23 +641,7 @@ public class SettingsActivity extends Activity {
         tvCredit.setLayoutParams(cLp);
         card.addView(tvCredit);
 
-        TextView btnGithub = UiHelper.createChip(this, "GitHub: github.com/MrManiesh ↗", false);
-        btnGithub.setTextColor(p.primary);
-        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gLp.topMargin = UiHelper.dp(this, 10);
-        btnGithub.setLayoutParams(gLp);
-        btnGithub.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.github_url))));
-                } catch (Exception ex) {
-                    Toast.makeText(SettingsActivity.this, getString(R.string.github_url), Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-        card.addView(btnGithub);
+        UiHelper.addAboutActionButtons(this, card, getAppVersionName(), AppPrefs.getDefaultMethodId(this));
 
         return card;
     }
@@ -694,7 +678,7 @@ public class SettingsActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.8";
+            return "1.9";
         }
     }
 }

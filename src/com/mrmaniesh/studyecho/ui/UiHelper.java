@@ -2,9 +2,12 @@ package com.mrmaniesh.studyecho.ui;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +16,9 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.mrmaniesh.studyecho.R;
 
 /**
  * Shared programmatic UI building helpers for Material 3 Expressive borderless cards, chips, pills, and progress bars.
@@ -223,6 +229,60 @@ public final class UiHelper {
                 btn.setAllCaps(false);
                 btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             }
+        }
+    }
+
+    /**
+     * Adds shared Feedback & Suggestions + GitHub action chips inside About cards.
+     */
+    public static void addAboutActionButtons(final Context ctx,
+                                             LinearLayout card,
+                                             final String versionName,
+                                             final String methodId) {
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(ctx);
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rLp.topMargin = dp(ctx, 12);
+        row.setLayoutParams(rLp);
+
+        TextView btnFeedback = createChip(ctx, "Feedback & Suggestions ↗", true);
+        btnFeedback.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openFeedbackPortal(ctx, versionName, methodId);
+            }
+        });
+        row.addView(btnFeedback);
+
+        TextView btnGithub = createChip(ctx, "GitHub ↗", false);
+        btnGithub.setTextColor(p.primary);
+        btnGithub.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openUrl(ctx, ctx.getString(R.string.github_url));
+            }
+        });
+        row.addView(btnGithub);
+
+        card.addView(row);
+    }
+
+    public static void openFeedbackPortal(Context ctx, String versionName, String methodId) {
+        Uri uri = Uri.parse(ctx.getString(R.string.feedback_url)).buildUpon()
+                .appendQueryParameter("v", versionName)
+                .appendQueryParameter("sdk", String.valueOf(Build.VERSION.SDK_INT))
+                .appendQueryParameter("m", methodId)
+                .build();
+        openUrl(ctx, uri.toString());
+    }
+
+    public static void openUrl(Context ctx, String url) {
+        try {
+            ctx.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ex) {
+            Toast.makeText(ctx, url, Toast.LENGTH_SHORT).show();
         }
     }
 }

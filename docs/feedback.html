@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F4F7F4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0F1511" media="(prefers-color-scheme: dark)" />
+  <title>StudyEcho — Feedback &amp; Suggestions</title>
+  <style>
+    :root {
+      --bg: #F4F7F4;
+      --surface: #EBF0EC;
+      --surface-alt: #DFEAE1;
+      --hero: #BCECC8;
+      --hero-title: #0D311A;
+      --hero-sub: #234B31;
+      --badge-bg: #FFFFFF;
+      --badge-text: #20492E;
+      --primary: #2D5A3C;
+      --on-primary: #FFFFFF;
+      --text: #161D18;
+      --text-sub: #414C44;
+      --text-muted: #6A766D;
+      --frame-bg: #FFFFFF;
+      --border: rgba(22, 29, 24, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0F1511;
+        --surface: #17201A;
+        --surface-alt: #212D25;
+        --hero: #1B3F28;
+        --hero-title: #E9F9ED;
+        --hero-sub: #BEE6C8;
+        --badge-bg: #112619;
+        --badge-text: #BBEFC7;
+        --primary: #8CD4A0;
+        --on-primary: #0A371A;
+        --text: #E9EFEA;
+        --text-sub: #C2CEC5;
+        --text-muted: #8C9A90;
+        --frame-bg: #FFFFFF;
+        --border: rgba(233, 239, 234, 0.1);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 14px 36px;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .hero-card {
+      background-color: var(--hero);
+      border-radius: 28px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-img {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      object-fit: cover;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .app-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--hero-sub);
+    }
+
+    .pill-badge {
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--hero-title);
+      margin-bottom: 6px;
+    }
+
+    .hero-desc {
+      font-size: 14px;
+      color: var(--hero-sub);
+    }
+
+    .context-chip {
+      display: none;
+      margin-top: 14px;
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--hero-title);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .context-chip {
+        background: rgba(15, 21, 17, 0.45);
+      }
+    }
+
+    .form-card {
+      background-color: var(--surface);
+      border-radius: 26px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .iframe-shell {
+      background-color: var(--frame-bg);
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: 862px;
+      border: 0;
+    }
+
+    .alt-card {
+      background-color: var(--surface);
+      border-radius: 24px;
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .alt-text {
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip-btn {
+      display: inline-block;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background-color: var(--surface-alt);
+      color: var(--text);
+      transition: opacity 0.15s ease;
+    }
+
+    .chip-btn.primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .chip-btn:hover {
+      opacity: 0.88;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 22px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    footer a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero-card">
+      <div class="hero-top">
+        <div class="logo-wrap">
+          <img class="logo-img" src="logo.png" alt="StudyEcho Logo" />
+          <span class="app-label">StudyEcho</span>
+        </div>
+        <span class="pill-badge">Feedback Portal</span>
+      </div>
+
+      <h1>Share Feedback &amp; Suggestions</h1>
+      <p class="hero-desc">
+        Help shape StudyEcho! Send feature ideas, spaced-repetition method requests, or bug reports—your app remains 100% offline with zero permissions.
+      </p>
+
+      <div id="context-chip" class="context-chip"></div>
+    </section>
+
+    <section class="form-card">
+      <div class="iframe-shell">
+        <iframe
+          src="https://docs.google.com/forms/d/e/1FAIpQLSd6OH9PLQaL2mpTQn2K3go74iMZuLKoP5qstcu9qE6-lpU3rg/viewform?embedded=true"
+          title="StudyEcho Feedback and Suggestions Form"
+          loading="lazy"
+          marginheight="0"
+          marginwidth="0">
+          Loading…
+        </iframe>
+      </div>
+    </section>
+
+    <section class="alt-card">
+      <span class="alt-text">Form not loading or prefer GitHub?</span>
+      <div class="btn-row">
+        <a
+          class="chip-btn"
+          href="https://docs.google.com/forms/d/e/1FAIpQLSd6OH9PLQaL2mpTQn2K3go74iMZuLKoP5qstcu9qE6-lpU3rg/viewform"
+          target="_blank"
+          rel="noopener">
+          Open Direct Form ↗
+        </a>
+        <a
+          class="chip-btn primary"
+          href="https://github.com/MrManiesh/StudyEcho/issues/new"
+          target="_blank"
+          rel="noopener">
+          GitHub Issue ↗
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      StudyEcho &middot; Made with ❤️ by Manish Choudhary &middot;
+      <a href="https://github.com/MrManiesh/StudyEcho" target="_blank" rel="noopener">github.com/MrManiesh/StudyEcho</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var ver = params.get("v");
+      var sdk = params.get("sdk");
+      var method = params.get("m");
+      var parts = [];
+      if (ver) parts.push("App v" + ver);
+      if (sdk) parts.push("Android API " + sdk);
+      if (method) parts.push("Method: " + method);
+      if (parts.length > 0) {
+        var el = document.getElementById("context-chip");
+        el.textContent = "Opened from device: " + parts.join(" • ");
+        el.style.display = "inline-block";
+      }
+    })();
+  </script>
+</body>
+</html>

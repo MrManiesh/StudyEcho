@@ -1387,19 +1387,7 @@ public class MainActivity extends Activity {
         aboutCredit.setPadding(0, UiHelper.dp(this, 4), 0, 0);
         aboutCard.addView(aboutCredit);
 
-        TextView btnGithub = UiHelper.createChip(this, "GitHub: github.com/MrManiesh ↗", false);
-        LinearLayout.LayoutParams ghLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ghLp.topMargin = UiHelper.dp(this, 10);
-        btnGithub.setLayoutParams(ghLp);
-        btnGithub.setTextColor(activePalette.primary);
-        btnGithub.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openGithubRepo();
-            }
-        });
-        aboutCard.addView(btnGithub);
+        UiHelper.addAboutActionButtons(this, aboutCard, getAppVersionName(), activeMethod.id);
         tabContentContainer.addView(aboutCard);
     }
 
@@ -2103,19 +2091,14 @@ public class MainActivity extends Activity {
     }
 
     private void openGithubRepo() {
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.github_url)));
-            startActivity(intent);
-        } catch (Exception ex) {
-            Toast.makeText(this, getString(R.string.github_url), Toast.LENGTH_SHORT).show();
-        }
+        UiHelper.openUrl(this, getString(R.string.github_url));
     }
 
     private String getAppVersionName() {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.8";
+            return "1.9";
         }
     }
 }
