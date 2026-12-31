@@ -17,14 +17,17 @@ import com.mrmaniesh.studyecho.logic.FormatUtil;
 import com.mrmaniesh.studyecho.logic.RevisionScheduler;
 import com.mrmaniesh.studyecho.model.BookDailySummary;
 import com.mrmaniesh.studyecho.model.RevisionTask;
+import com.mrmaniesh.studyecho.ui.ThemeManager;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home-screen AppWidget showing Today's pending 1-3-7-21-45 revisions and must-follow goals.
+ * Home-screen AppWidget synced with Expressive theme palette and quick + Log action.
  */
 public class TodayWidgetProvider extends AppWidgetProvider {
+
+    public static final String ACTION_QUICK_LOG = "com.mrmaniesh.studyecho.ACTION_QUICK_LOG";
 
     public static void requestUpdateAll(Context context) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
@@ -49,6 +52,7 @@ public class TodayWidgetProvider extends AppWidgetProvider {
 
     private static void updateAppWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
         TrackerRepository repo = new TrackerRepository(context);
+        ThemeManager.ThemePalette p = ThemeManager.getPalette(context);
         String todayIso = DateUtil.todayIso();
 
         List<RevisionTask> dueTasks = repo.getDueOrOverdueTasks(todayIso);
@@ -72,6 +76,16 @@ public class TodayWidgetProvider extends AppWidgetProvider {
         }
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today);
+
+        // Apply live Material 3 Expressive theme palette colors
+        views.setInt(R.id.widget_bg, "setColorFilter", p.bgSurface);
+        views.setTextColor(R.id.widget_title, p.textPrimary);
+        views.setTextColor(R.id.widget_summary, p.textSecondary);
+        views.setTextColor(R.id.widget_more, p.primary);
+
+        views.setInt(R.id.widget_btn_log_bg, "setColorFilter", p.primary);
+        views.setTextColor(R.id.widget_btn_log_text, p.onPrimary);
+
         views.setTextViewText(R.id.widget_summary,
                 "Studied: " + FormatUtil.formatMinutes(studyMin)
                         + "  •  Revised: " + FormatUtil.formatMinutes(revMin));
@@ -79,15 +93,19 @@ public class TodayWidgetProvider extends AppWidgetProvider {
         int dueCount = dueTasks.size();
         if (dueCount > 0) {
             views.setTextViewText(R.id.widget_badge, dueCount + " rev due");
-            views.setTextColor(R.id.widget_badge, context.getColor(R.color.accent_danger));
-            views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.bg_widget_badge_due);
+            views.setTextColor(R.id.widget_badge, p.accentDanger);
+            views.setInt(R.id.widget_badge_bg, "setColorFilter", p.accentDangerSoft);
         } else {
             views.setTextViewText(R.id.widget_badge, "Revs clear ✓");
-            views.setTextColor(R.id.widget_badge, context.getColor(R.color.accent_success));
-            views.setInt(R.id.widget_badge, "setBackgroundResource", R.drawable.bg_widget_badge_clear);
+            views.setTextColor(R.id.widget_badge, p.accentSuccess);
+            views.setInt(R.id.widget_badge_bg, "setColorFilter", p.accentSuccessSoft);
         }
 
         int[] rowIds = {R.id.widget_item_1, R.id.widget_item_2, R.id.widget_item_3};
+        for (int rowId : rowIds) {
+            views.setTextColor(rowId, p.textPrimary);
+        }
+
         if (lines.isEmpty()) {
             views.setTextViewText(R.id.widget_item_1, "All today's revisions & book goals completed ✓");
             views.setViewVisibility(R.id.widget_item_1, View.VISIBLE);
@@ -111,11 +129,18 @@ public class TodayWidgetProvider extends AppWidgetProvider {
             }
         }
 
-        Intent intent = new Intent(context, MainActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(
-                context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        views.setOnClickPendingIntent(R.id.widget_root, pi);
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPi = PendingIntent.getActivity(
+                context, 100, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.widget_root, openPi);
+
+        Intent quickLogIntent = new Intent(context, MainActivity.class);
+        quickLogIntent.setAction(ACTION_QUICK_LOG);
+        quickLogIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent quickLogPi = PendingIntent.getActivity(
+                context, 101, quickLogIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.widget_btn_log, quickLogPi);
 
         mgr.updateAppWidget(appWidgetId, views);
     }

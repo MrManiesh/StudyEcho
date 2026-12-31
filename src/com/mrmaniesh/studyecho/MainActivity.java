@@ -129,6 +129,25 @@ public class MainActivity extends Activity {
 
         bindViews();
         refreshUi();
+        handleLaunchIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        refreshUi();
+        handleLaunchIntent(intent);
+    }
+
+    private void handleLaunchIntent(Intent intent) {
+        if (intent != null && TodayWidgetProvider.ACTION_QUICK_LOG.equals(intent.getAction())) {
+            intent.setAction(null);
+            selectedDateIso = DateUtil.todayIso();
+            currentTab = TAB_TODAY;
+            refreshUi();
+            showLogStudyDialog(null, -1L, selectedDateIso);
+        }
     }
 
     @Override
@@ -383,24 +402,75 @@ public class MainActivity extends Activity {
         dateCard.addView(btnNext);
         tabContentContainer.addView(dateCard);
 
-        // 2. Daily summary metrics
+        // 2. Expressive Today Hero Summary Card
         List<BookDailySummary> summaries = repo.getBookSummaries(selectedDateIso, false);
         int totalStudyMin = 0;
         int totalRevMin = 0;
+        int totalGoalMin = 0;
         for (BookDailySummary s : summaries) {
             totalStudyMin += s.studyMinutes;
             totalRevMin += s.revisionMinutes;
+            totalGoalMin += Math.max(0, s.book.dailyGoalMinutes);
         }
         List<RevisionTask> dueTodayTasks = repo.getDueOrOverdueTasks(todayIso);
         int dueCount = dueTodayTasks.size();
 
-        LinearLayout summaryCard = UiHelper.createCard(this);
-        summaryCard.setOrientation(LinearLayout.HORIZONTAL);
-        summaryCard.addView(createMetricColumn("Studied", FormatUtil.formatMinutes(totalStudyMin),
+        LinearLayout heroCard = UiHelper.createTonalCard(this, activePalette.heroBg, 28);
+        LinearLayout heroTopRow = new LinearLayout(this);
+        heroTopRow.setOrientation(LinearLayout.HORIZONTAL);
+        heroTopRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout heroTitleCol = new LinearLayout(this);
+        heroTitleCol.setOrientation(LinearLayout.VERTICAL);
+        heroTitleCol.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tvHeroTitle = new TextView(this);
+        tvHeroTitle.setText("Daily Overview");
+        tvHeroTitle.setTextColor(activePalette.heroTitleColor);
+        tvHeroTitle.setTextSize(17f);
+        tvHeroTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        heroTitleCol.addView(tvHeroTitle);
+
+        TextView tvHeroSub = new TextView(this);
+        tvHeroSub.setText(DateUtil.formatShortDate(selectedDateIso) + " • " + activeMethod.title);
+        tvHeroSub.setTextColor(activePalette.heroSubColor);
+        tvHeroSub.setTextSize(12f);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = UiHelper.dp(this, 2);
+        tvHeroSub.setLayoutParams(subLp);
+        heroTitleCol.addView(tvHeroSub);
+        heroTopRow.addView(heroTitleCol);
+
+        String heroBadgeText = totalGoalMin > 0
+                ? FormatUtil.formatMinutes(totalStudyMin) + " / " + FormatUtil.formatMinutes(totalGoalMin)
+                : summaries.size() + (summaries.size() == 1 ? " book" : " books");
+        TextView heroPill = UiHelper.createPill(
+                this, heroBadgeText, activePalette.heroBadgeBg, activePalette.heroBadgeText);
+        heroPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        heroTopRow.addView(heroPill);
+        heroCard.addView(heroTopRow);
+
+        LinearLayout metricsTray = new LinearLayout(this);
+        metricsTray.setOrientation(LinearLayout.HORIZONTAL);
+        int trayBg = activePalette.dark
+                ? ThemeManager.withAlpha(activePalette.bgSurface, 210)
+                : ThemeManager.withAlpha(Color.WHITE, 200);
+        metricsTray.setBackground(ThemeManager.roundRect(trayBg, UiHelper.dp(this, 20)));
+        metricsTray.setPadding(
+                UiHelper.dp(this, 8), UiHelper.dp(this, 12),
+                UiHelper.dp(this, 8), UiHelper.dp(this, 12));
+        LinearLayout.LayoutParams trayLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trayLp.topMargin = UiHelper.dp(this, 14);
+        metricsTray.setLayoutParams(trayLp);
+
+        metricsTray.addView(createMetricColumn("Studied", FormatUtil.formatMinutes(totalStudyMin),
                 activePalette.primary, null));
-        summaryCard.addView(createMetricColumn("Revised", FormatUtil.formatMinutes(totalRevMin),
+        metricsTray.addView(createMetricColumn("Revised", FormatUtil.formatMinutes(totalRevMin),
                 activePalette.accentRevision, null));
-        summaryCard.addView(createMetricColumn("Due Today",
+        metricsTray.addView(createMetricColumn("Due Today",
                 dueCount == 0 ? "All clear" : dueCount + " due",
                 dueCount > 0 ? activePalette.accentDanger : activePalette.accentSuccess,
                 new View.OnClickListener() {
@@ -409,7 +479,62 @@ public class MainActivity extends Activity {
                         switchTab(TAB_REVISIONS);
                     }
                 }));
-        tabContentContainer.addView(summaryCard);
+        heroCard.addView(metricsTray);
+
+        if (totalGoalMin > 0) {
+            int pct = Math.min(100, Math.round((totalStudyMin * 100f) / totalGoalMin));
+            LinearLayout goalRow = new LinearLayout(this);
+            goalRow.setOrientation(LinearLayout.HORIZONTAL);
+            goalRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams goalRowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            goalRowLp.topMargin = UiHelper.dp(this, 12);
+            goalRow.setLayoutParams(goalRowLp);
+
+            TextView tvGoalLbl = new TextView(this);
+            tvGoalLbl.setText("Daily Study Goal");
+            tvGoalLbl.setTextColor(activePalette.heroSubColor);
+            tvGoalLbl.setTextSize(11.5f);
+            tvGoalLbl.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            goalRow.addView(tvGoalLbl);
+
+            TextView tvGoalPct = new TextView(this);
+            tvGoalPct.setText(pct + "%");
+            tvGoalPct.setTextColor(activePalette.heroTitleColor);
+            tvGoalPct.setTextSize(11.5f);
+            tvGoalPct.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            goalRow.addView(tvGoalPct);
+            heroCard.addView(goalRow);
+
+            LinearLayout track = new LinearLayout(this);
+            track.setOrientation(LinearLayout.HORIZONTAL);
+            track.setBackground(ThemeManager.roundRect(
+                    ThemeManager.withAlpha(activePalette.heroTitleColor, 32), UiHelper.dp(this, 6)));
+            LinearLayout.LayoutParams trackLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 7));
+            trackLp.topMargin = UiHelper.dp(this, 6);
+            track.setLayoutParams(trackLp);
+
+            float ratio = Math.min(1f, totalStudyMin / (float) totalGoalMin);
+            if (ratio > 0f) {
+                View fill = new View(this);
+                fill.setBackground(ThemeManager.roundRect(activePalette.primary, UiHelper.dp(this, 6)));
+                fill.setLayoutParams(new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.MATCH_PARENT, ratio));
+                track.addView(fill);
+            }
+            float remaining = Math.max(0f, 1f - ratio);
+            if (remaining > 0f) {
+                View trackSpacer = new View(this);
+                trackSpacer.setLayoutParams(new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.MATCH_PARENT, remaining));
+                track.addView(trackSpacer);
+            }
+            heroCard.addView(track);
+        }
+
+        tabContentContainer.addView(heroCard);
 
         // 3. Today's Must-Follow Events
         List<BookDailySummary> todaySummaries = selectedDateIso.equals(todayIso)
@@ -2084,7 +2209,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.12";
+            return "1.13";
         }
     }
 }

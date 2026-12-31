@@ -28,6 +28,7 @@ import com.mrmaniesh.studyecho.logic.StudyMethod;
 import com.mrmaniesh.studyecho.ui.IconManager;
 import com.mrmaniesh.studyecho.ui.ThemeManager;
 import com.mrmaniesh.studyecho.ui.UiHelper;
+import com.mrmaniesh.studyecho.widget.TodayWidgetProvider;
 
 import java.util.List;
 
@@ -79,6 +80,7 @@ public class SettingsActivity extends Activity {
     private void renderSettings() {
         final ThemeManager.ThemePalette p = ThemeManager.getPalette(this);
         ThemeManager.applyActivityChrome(this, p);
+        TodayWidgetProvider.requestUpdateAll(this);
 
         rootView.setBackgroundColor(p.bgWindow);
         btnBack.setBackground(ThemeManager.rippleRoundRect(p.bgSurface, p.rippleColor, UiHelper.dp(this, 20)));
@@ -793,7 +795,7 @@ public class SettingsActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ex) {
-            return "1.12";
+            return "1.13";
         }
     }
 }
